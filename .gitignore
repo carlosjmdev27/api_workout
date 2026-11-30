@@ -29,8 +29,8 @@ data/
 server/database/*
 !server/database/.gitkeep
 
-# Local-only documentation (never pushed)
-INSTRUCCIONESDEEJECUCION.md
+# Local-only documentation (never pushed): every Markdown file stays local
+*.md
 
 # Logs
 logs/
