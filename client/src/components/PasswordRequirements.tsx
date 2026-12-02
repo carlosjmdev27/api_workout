@@ -1,11 +1,8 @@
 import type { JSX } from 'react';
 import { Check, Circle } from 'lucide-react';
 import { LIMITS } from '@gym/shared';
+import { passwordChecks } from '../utils/password';
 
-/** Live state of a new password + its confirmation. */
-export function passwordChecks(password: string, confirm: string): { longEnough: boolean; matches: boolean } {
-  return { longEnough: password.length >= LIMITS.PASSWORD_MIN, matches: confirm !== '' && confirm === password };
-}
 
 function Requirement({ met, children }: { met: boolean; children: string }): JSX.Element {
   const Icon = met ? Check : Circle;

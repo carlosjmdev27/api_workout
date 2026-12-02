@@ -96,8 +96,8 @@ export class AuthService {
       await this.deps.users.markEmailVerified(found.id);
     }
     // Explicit allowlist: the hash and other private columns never leave this service.
-    const { id, email, username, name, lastName, country, birthDate, heightCm, createdAt, bodyWeight, weightUnit } = found;
-    const user: User = { id, email, username, name, lastName, country, birthDate, heightCm, createdAt, bodyWeight, weightUnit };
+    const { id, email, username, name, lastName, country, birthDate, heightCm, createdAt, bodyWeight, sex } = found;
+    const user: User = { id, email, username, name, lastName, country, birthDate, heightCm, createdAt, bodyWeight, sex };
     return { token: this.deps.tokens.sign(user.id, found.tokenVersion), user };
   }
 

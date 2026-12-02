@@ -4,7 +4,7 @@ import type { WorkoutSession } from '@gym/shared';
 import { IconButton } from '../../../components/IconButton';
 import { LinkButton } from '../../../components/LinkButton';
 import { formatDateTime, formatDuration, formatWeight } from '../../../utils/format';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import { sessionTotals } from '../stats';
 import { SessionSetsList } from './SessionSetsList';
 
@@ -25,7 +25,7 @@ interface SessionCardProps {
 /** One past session: summary metrics (always visible) + expandable logged sets. */
 export function SessionCard({ session, onDelete }: SessionCardProps): JSX.Element {
   const totals = sessionTotals(session);
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
 
   return (
     <li className="rounded-2xl border border-border bg-card shadow-sm">

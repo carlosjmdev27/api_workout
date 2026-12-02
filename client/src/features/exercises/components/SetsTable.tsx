@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { Plus } from 'lucide-react';
 import type { PlannedSet } from '@gym/shared';
 import { formatNumber, formatRepRange } from '../../../utils/format';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import { SetTypeBadge } from './SetTypeBadge';
 
 interface SetsTableProps {
@@ -17,7 +17,7 @@ const CELL = 'py-1 tabular-nums';
 
 /** Dense read-only view of the planned sets, with an optional "+ Añadir serie" footer row. */
 export function SetsTable({ sets, addLabel, addDisabled = false, onAddSet }: SetsTableProps): JSX.Element {
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
   return (
     <table className="w-full text-sm">
       <thead>

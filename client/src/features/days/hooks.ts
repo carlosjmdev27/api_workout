@@ -29,7 +29,10 @@ export function useDeleteDay(routineId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (dayId: string) => daysApi.remove(dayId),
-    onSuccess: () => refreshRoutine(queryClient, routineId),
+    onSuccess: () => {
+      refreshRoutine(queryClient, routineId);
+      void queryClient.invalidateQueries({ queryKey: ['progress'] }); // Its sessions were deleted too.
+    },
   });
 }
 

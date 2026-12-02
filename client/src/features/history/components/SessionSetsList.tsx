@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { Check } from 'lucide-react';
 import type { LoggedSet } from '@gym/shared';
 import { formatWeight } from '../../../utils/format';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import { SetTypeBadge } from '../../exercises/components/SetTypeBadge';
 
 /** Logged sets grouped by exercise, in workout order. */
@@ -19,7 +19,7 @@ function groupByExercise(sets: LoggedSet[]): { key: string; name: string; sets: 
 
 /** Every set of a session: type, weight × reps and whether it was completed. */
 export function SessionSetsList({ sets }: { sets: LoggedSet[] }): JSX.Element {
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
   return (
     <div className="space-y-3">
       {groupByExercise(sets).map((group) => (

@@ -59,10 +59,12 @@ export class SqliteSessionRepository implements SessionRepository {
         INSERT INTO workout_sessions (${SESSION_COLS}, user_id)
         VALUES (@id, @dayId, @startedAt, @completedAt, @duration, @notes, @userId)`),
       // Only completed sets are recorded since v3 (completed = 1).
+      // catalog_exercise_id: snapshot of the routine exercise's catalog link (global progression).
       insertSet: db.prepare(`
-        INSERT INTO logged_sets (${LOGGED_COLS})
+        INSERT INTO logged_sets (${LOGGED_COLS}, catalog_exercise_id)
         VALUES (@id, @sessionId, @exerciseId, @exerciseName, @exerciseOrder,
-                @setNumber, @setType, @weight, @reps, 1)`),
+                @setNumber, @setType, @weight, @reps, 1,
+                (SELECT catalog_exercise_id FROM day_exercises WHERE id = @exerciseId))`),
       findDetail: db.prepare(`
         SELECT s.id, s.workout_day_id, s.started_at, s.completed_at, s.duration_seconds, s.notes,
                d.name AS day_name, r.id AS routine_id, r.name AS routine_name

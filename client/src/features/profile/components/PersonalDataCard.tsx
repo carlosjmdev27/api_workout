@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type JSX } from 'react';
 import { CalendarDays, Save } from 'lucide-react';
-import { COUNTRIES, LIMITS, personalProfileSchema, type User } from '@gym/shared';
+import { COUNTRIES, LIMITS, personalProfileSchema, type Sex, type User } from '@gym/shared';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert } from '../../../components/Alert';
 import { Button } from '../../../components/Button';
@@ -19,13 +19,18 @@ interface FormValues {
   country: string;
   /** "YYYY-MM-DD" or "". */
   birthDate: string;
+  /** "" = not set. */
+  sex: Sex | '';
 }
+
+const SEX_LABELS: Record<Sex, string> = { male: 'Hombre', female: 'Mujer' };
 
 const toValues = (user: User): FormValues => ({
   name: user.name,
   lastName: user.lastName ?? '',
   country: user.country ?? '',
   birthDate: user.birthDate ?? '',
+  sex: user.sex ?? '',
 });
 
 const toCandidate = (values: FormValues) => ({
@@ -33,13 +38,15 @@ const toCandidate = (values: FormValues) => ({
   lastName: values.lastName,
   country: values.country === '' ? null : values.country,
   birthDate: values.birthDate === '' ? null : values.birthDate,
+  sex: values.sex === '' ? null : values.sex,
 });
 
 const isUnchanged = (values: FormValues, user: User): boolean =>
   values.name.trim() === user.name &&
   (values.lastName.trim() || null) === user.lastName &&
   (values.country || null) === user.country &&
-  (values.birthDate || null) === user.birthDate;
+  (values.birthDate || null) === user.birthDate &&
+  (values.sex || null) === user.sex;
 
 /** Live age next to the birth date: recalculated on every change of the field. */
 function AgeBadge({ birthDate }: { birthDate: string }): JSX.Element | null {
@@ -52,14 +59,16 @@ function AgeBadge({ birthDate }: { birthDate: string }): JSX.Element | null {
   );
 }
 
-/** Perfil: name, last name, country and birth date (with the age computed live). */
+const isSexValue = (value: string): value is Sex | '' => value === '' || value in SEX_LABELS;
+
+/** Perfil: name, last name, country, sex and birth date (with the age computed live). */
 export function PersonalDataCard(): JSX.Element {
   const user = useCurrentUser();
   const mutation = useUpdatePersonal();
   const [values, setValues] = useState<FormValues>(() => toValues(user));
   const [errors, setErrors] = useState<FieldErrors>({});
 
-  const edit = (field: keyof FormValues, value: string): void => {
+  const edit = (field: Exclude<keyof FormValues, 'sex'>, value: string): void => {
     setValues((current) => ({ ...current, [field]: value }));
     mutation.reset(); // A new edit hides the previous success / error message.
   };
@@ -87,12 +96,30 @@ export function PersonalDataCard(): JSX.Element {
             <TextField label="Nombre" autoComplete="given-name" required maxLength={LIMITS.NAME_MAX} value={values.name} error={errors.name} onChange={(e) => edit('name', e.target.value)} />
             <TextField label="Apellidos" autoComplete="family-name" maxLength={LIMITS.NAME_MAX} value={values.lastName} error={errors.lastName} onChange={(e) => edit('lastName', e.target.value)} />
           </div>
-          <SelectField label="País" autoComplete="country" value={values.country} error={errors.country} onChange={(e) => edit('country', e.target.value)}>
-            <option value="">Sin especificar</option>
-            {COUNTRIES.map((country) => (
-              <option key={country.code} value={country.code}>{country.name}</option>
-            ))}
-          </SelectField>
+          <div className="grid gap-4 sm:grid-cols-[1fr_minmax(0,10rem)]">
+            <SelectField label="País" autoComplete="country" value={values.country} error={errors.country} onChange={(e) => edit('country', e.target.value)}>
+              <option value="">Sin especificar</option>
+              {COUNTRIES.map((country) => (
+                <option key={country.code} value={country.code}>{country.name}</option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Sexo"
+              value={values.sex}
+              error={errors.sex}
+              onChange={(e) => {
+                const sex = e.target.value;
+                if (!isSexValue(sex)) return;
+                setValues((current) => ({ ...current, sex }));
+                mutation.reset();
+              }}
+            >
+              <option value="">Sin especificar</option>
+              {Object.entries(SEX_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </SelectField>
+          </div>
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <TextField

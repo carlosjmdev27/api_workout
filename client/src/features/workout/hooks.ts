@@ -36,7 +36,10 @@ export function useCreateSession(dayId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SessionInput) => sessionsApi.create(input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: dayKeys.history(dayId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: dayKeys.history(dayId) });
+      void queryClient.invalidateQueries({ queryKey: ['progress'] }); // Global progression per exercise.
+    },
   });
 }
 
@@ -47,6 +50,7 @@ export function useDeleteSession(dayId: string) {
     onSuccess: (_result, sessionId) => {
       queryClient.removeQueries({ queryKey: sessionKeys.detail(sessionId) });
       void queryClient.invalidateQueries({ queryKey: dayKeys.history(dayId) });
+      void queryClient.invalidateQueries({ queryKey: ['progress'] });
     },
   });
 }

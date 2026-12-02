@@ -4,7 +4,7 @@ import type { SetType } from '@gym/shared';
 import { IconButton } from '../../../components/IconButton';
 import type { FieldErrors } from '../../../utils/validation';
 import type { SetNumberField, SetRowValues } from '../exercise-form';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import { SetTypeSelect } from './SetTypeSelect';
 
 /** Shared by the header and the rows so the columns line up. */
@@ -68,7 +68,7 @@ export function SetRowEditor({
   onRemove,
 }: SetRowEditorProps): JSX.Element {
   const number = index + 1;
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
   const error = (field: SetNumberField): string | undefined => errors[`sets.${index}.${field}`];
   const rowErrors = (Object.keys(FIELD_NAMES) as SetNumberField[]).flatMap((field) => {
     const message = error(field);

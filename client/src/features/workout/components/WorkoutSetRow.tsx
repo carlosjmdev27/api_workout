@@ -2,7 +2,7 @@ import { useRef, type JSX, type RefObject } from 'react';
 import { Check } from 'lucide-react';
 import type { FieldErrors } from '../../../utils/validation';
 import { formatNumber, formatRepRange } from '../../../utils/format';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import { SetTypeBadge } from '../../exercises/components/SetTypeBadge';
 import { SET_TYPE_LABELS } from '../../exercises/set-type-styles';
 import type { RowEntry } from '../active-workout';
@@ -68,7 +68,7 @@ interface WorkoutSetRowProps {
 /** One set as a dense table row: Serie | Tipo | Anterior | Peso | Reps | ✓ (+ error line). */
 export function WorkoutSetRow({ row, exerciseName, entry, errors, onValue, onToggle }: WorkoutSetRowProps): JSX.Element {
   const repsRef = useRef<HTMLInputElement>(null);
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
   const range = formatRepRange(row.targetRepMin, row.targetRepMax);
   const of = `de la serie ${row.setNumber} de ${exerciseName}`;
   const errorText = errors?.actualReps ?? errors?.actualWeight;

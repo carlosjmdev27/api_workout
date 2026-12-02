@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { COUNTRY_CODES } from '../countries.js';
 import { LIMITS } from '../limits.js';
-import { WEIGHT_UNITS } from '../weight-units.js';
 import { optionalText, requiredText } from './common.schema.js';
 
 /** Today as YYYY-MM-DD in the most advanced time zone (UTC+14): a local "today" is never rejected. */
@@ -23,44 +22,58 @@ export const birthDateSchema = z
   .refine((value) => value >= LIMITS.BIRTH_DATE_MIN, 'Must be after 1900')
   .refine((value) => value <= latestToday(), 'Must not be in the future');
 
+export const SEXES = ['male', 'female'] as const;
+export type Sex = (typeof SEXES)[number];
+
+export const isSex = (value: string): value is Sex => (SEXES as readonly string[]).includes(value);
+
 /** Perfil: personal data. Every field is sent; optional ones are null when empty. */
 export const personalProfileSchema = z.strictObject({
   name: requiredText(LIMITS.NAME_MAX),
   lastName: optionalText(LIMITS.NAME_MAX).transform((value) => value ?? null),
   country: z.enum(COUNTRY_CODES, 'Must be an ISO 3166-1 country code').nullable(),
   birthDate: birthDateSchema.nullable(),
+  sex: z.enum(SEXES, "Must be 'male' or 'female'").nullable(),
 });
 
-/** Mi progreso: height and preferred weight unit (relabels weights, never converts them). */
+/** Mi progreso: height (every weight is in kg). */
 export const physicalProfileSchema = z.strictObject({
   heightCm: z
     .number('Must be a number')
     .min(LIMITS.HEIGHT_MIN_CM, `Must be between ${LIMITS.HEIGHT_MIN_CM} and ${LIMITS.HEIGHT_MAX_CM}`)
     .max(LIMITS.HEIGHT_MAX_CM, `Must be between ${LIMITS.HEIGHT_MIN_CM} and ${LIMITS.HEIGHT_MAX_CM}`)
     .nullable(),
-  weightUnit: z.enum(WEIGHT_UNITS, "Must be 'kg' or 'lb'"),
 });
 
-/** A body weight measure (20-500, in `unit`). */
+/** A body weight measure in kg (20-500: never zero or negative). */
 export const bodyWeightSchema = z
   .number('Must be a number')
   .min(LIMITS.BODY_WEIGHT_MIN, `Must be between ${LIMITS.BODY_WEIGHT_MIN} and ${LIMITS.BODY_WEIGHT_MAX}`)
   .max(LIMITS.BODY_WEIGHT_MAX, `Must be between ${LIMITS.BODY_WEIGHT_MIN} and ${LIMITS.BODY_WEIGHT_MAX}`);
 
-/** 5 min of clock skew between the phone and the server is tolerated. */
-const CLOCK_SKEW_MS = 5 * 60 * 1000;
+/** Day of a weigh-in: a real "YYYY-MM-DD" date, not in the future (the user's local calendar). */
+export const weighInDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be a date (YYYY-MM-DD)')
+  .refine(isRealDate, 'Must be a real date')
+  .refine((value) => value >= '1970-01-01', 'Must be a real date')
+  .refine((value) => value <= latestToday(), 'Must not be in the future');
 
-/** New weigh-in. `recordedAt` (ISO datetime) defaults to now; never in the future. */
+/** New weigh-in (kg). One per day: the day is the client's local calendar date (required). */
 export const weightLogInputSchema = z.strictObject({
   weight: bodyWeightSchema,
-  unit: z.enum(WEIGHT_UNITS, "Must be 'kg' or 'lb'"),
-  recordedAt: z.iso
-    .datetime({ offset: true })
-    .refine((value) => Date.parse(value) <= Date.now() + CLOCK_SKEW_MS, 'Must not be in the future')
-    .refine((value) => value >= '1970', 'Must be a real date')
-    .optional(),
+  recordedAt: weighInDateSchema,
 });
+
+/** Edit a weigh-in: weight and/or day (at least one). */
+export const weightLogUpdateSchema = z
+  .strictObject({
+    weight: bodyWeightSchema.optional(),
+    recordedAt: weighInDateSchema.optional(),
+  })
+  .refine((value) => value.weight !== undefined || value.recordedAt !== undefined, 'Nothing to update');
 
 export type PersonalProfileUpdate = z.infer<typeof personalProfileSchema>;
 export type PhysicalProfileUpdate = z.infer<typeof physicalProfileSchema>;
 export type WeightLogInput = z.infer<typeof weightLogInputSchema>;
+export type WeightLogUpdate = z.infer<typeof weightLogUpdateSchema>;

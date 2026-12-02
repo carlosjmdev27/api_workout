@@ -7,9 +7,13 @@ export const dayParamsSchema = z.strictObject({ dayId: uuidSchema });
 export const exerciseParamsSchema = z.strictObject({ exerciseId: uuidSchema });
 export const sessionParamsSchema = z.strictObject({ sessionId: uuidSchema });
 export const weightLogParamsSchema = z.strictObject({ logId: uuidSchema });
+export const catalogParamsSchema = z.strictObject({ catalogId: uuidSchema });
+export const progressParamsSchema = z.strictObject({ catalogExerciseId: uuidSchema });
 
 export type RoutineParams = z.infer<typeof routineParamsSchema>;
 export type DayParams = z.infer<typeof dayParamsSchema>;
 export type ExerciseParams = z.infer<typeof exerciseParamsSchema>;
 export type SessionParams = z.infer<typeof sessionParamsSchema>;
 export type WeightLogParams = z.infer<typeof weightLogParamsSchema>;
+export type CatalogParams = z.infer<typeof catalogParamsSchema>;
+export type ProgressParams = z.infer<typeof progressParamsSchema>;

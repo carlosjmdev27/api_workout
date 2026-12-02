@@ -1,4 +1,4 @@
-import type { LoggedSet, WorkoutSession } from '@gym/shared';
+import { isBetterSet, type BestSet, type LoggedSet, type WorkoutSession } from '@gym/shared';
 
 /** A set counts for stats when it was completed and has reps. */
 const isDone = (set: LoggedSet): boolean => set.completed && set.actualReps !== null;
@@ -41,19 +41,8 @@ export function exerciseOptions(sessions: WorkoutSession[]): ExerciseOption[] {
     .map(([key, { name }]) => ({ key, name }));
 }
 
-export interface BestSet {
-  weight: number | null;
-  reps: number;
-}
-
-/**
- * Real data only: more weight wins; with the same weight, more reps.
- * Sets without weight (bodyweight) count as 0, so they compare by reps.
- */
-export function isBetterSet(candidate: BestSet, other: BestSet): boolean {
-  const [a, b] = [candidate.weight ?? 0, other.weight ?? 0];
-  return a > b || (a === b && candidate.reps > other.reps);
-}
+// Ranking rule shared with the server (global progression): more weight, then more reps.
+export { isBetterSet, type BestSet } from '@gym/shared';
 
 /** Best completed set (see `isBetterSet`). null if none qualifies. */
 export function bestSet(sets: LoggedSet[]): BestSet | null {

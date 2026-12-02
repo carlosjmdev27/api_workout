@@ -1,7 +1,9 @@
 // Single source of truth for the API contract (PROJECT_DOC pending #1, resolved).
 export { LIMITS } from './limits.js';
 export { SET_TYPES, isSetType, type SetType } from './set-types.js';
-export { DEFAULT_WEIGHT_UNIT, WEIGHT_UNITS, convertWeight, isWeightUnit, type WeightUnit } from './weight-units.js';
+export { isBetterSet, type BestSet } from './best-set.js';
+/** The only weight unit of the app (Fase 21): every weight is stored and shown in kg. */
+export const WEIGHT_UNIT = 'kg';
 export {
   EQUIPMENT,
   MUSCLE_GROUPS,

@@ -7,6 +7,7 @@ import { SERVER_ROOT } from './config/paths.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { CatalogController } from './controllers/catalog.controller.js';
 import { ProfileController } from './controllers/profile.controller.js';
+import { ProgressController } from './controllers/progress.controller.js';
 import { DayExerciseController } from './controllers/day-exercise.controller.js';
 import { RoutineController } from './controllers/routine.controller.js';
 import { SessionController } from './controllers/session.controller.js';
@@ -16,6 +17,7 @@ import { openDatabase } from './repositories/sqlite/connection.js';
 import { SqliteCatalogRepository } from './repositories/sqlite/sqlite-catalog.repository.js';
 import { SqliteDayExerciseRepository } from './repositories/sqlite/sqlite-day-exercise.repository.js';
 import { SqlitePasswordResetRepository } from './repositories/sqlite/sqlite-password-reset.repository.js';
+import { SqliteProgressRepository } from './repositories/sqlite/sqlite-progress.repository.js';
 import { SqliteOwnershipRepository } from './repositories/sqlite/sqlite-ownership.repository.js';
 import { SqliteRoutineRepository } from './repositories/sqlite/sqlite-routine.repository.js';
 import { SqliteSessionRepository } from './repositories/sqlite/sqlite-session.repository.js';
@@ -32,6 +34,7 @@ import { EmailVerificationService } from './services/verification.service.js';
 import { PasswordResetService } from './services/password-reset.service.js';
 import { PasswordService } from './services/password.service.js';
 import { ProfileService } from './services/profile.service.js';
+import { ProgressService } from './services/progress.service.js';
 import { RoutineService } from './services/routine.service.js';
 import { SessionService } from './services/session.service.js';
 import { TokenService } from './services/token.service.js';
@@ -81,7 +84,9 @@ export function buildContainer(env: Env): Container {
   const profileService = new ProfileService(users, new SqliteWeightLogRepository(db));
   const routineService = new RoutineService(new SqliteRoutineRepository(db), access);
   const dayService = new WorkoutDayService(new SqliteWorkoutDayRepository(db), access);
-  const catalogService = new CatalogService(new SqliteCatalogRepository(db));
+  const catalogRepository = new SqliteCatalogRepository(db);
+  const catalogService = new CatalogService(catalogRepository);
+  const progressService = new ProgressService(new SqliteProgressRepository(db), catalogRepository);
   const exerciseService = new DayExerciseService(new SqliteDayExerciseRepository(db), dayService, catalogService, access);
   const sessionService = new SessionService(new SqliteSessionRepository(db), dayService, access);
 
@@ -100,6 +105,7 @@ export function buildContainer(env: Env): Container {
       session: new SessionController(sessionService),
       catalog: new CatalogController(catalogService),
       profile: new ProfileController(profileService),
+      progress: new ProgressController(progressService),
     },
   });
 

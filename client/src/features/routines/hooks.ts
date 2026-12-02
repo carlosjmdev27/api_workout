@@ -35,6 +35,7 @@ export function useCreateRoutine() {
     onSuccess: (routine) => {
       queryClient.setQueryData(routineKeys.detail(routine.id), routine);
       void queryClient.invalidateQueries({ queryKey: routineKeys.list });
+      void queryClient.invalidateQueries({ queryKey: ['progress'] }); // Its sessions were deleted too.
     },
   });
 }

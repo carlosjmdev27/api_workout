@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type JSX } from 'react';
 import { Ruler, Save } from 'lucide-react';
-import { LIMITS, physicalProfileSchema, type User, type WeightUnit } from '@gym/shared';
+import { LIMITS, physicalProfileSchema, type User } from '@gym/shared';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert } from '../../../components/Alert';
 import { Button } from '../../../components/Button';
@@ -9,40 +9,26 @@ import { getErrorMessage } from '../../../utils/errors';
 import { parseDecimal, validateWith, type FieldErrors } from '../../../utils/validation';
 import { useCurrentUser } from '../../auth/auth-context';
 import { useUpdatePhysical } from '../hooks';
-import { WeightUnitSelector } from './WeightUnitSelector';
 
-interface FormValues {
-  /** As typed; "" = not set. */
-  heightCm: string;
-  weightUnit: WeightUnit;
-}
-
-const toValues = (user: User): FormValues => ({
-  heightCm: user.heightCm === null ? '' : String(user.heightCm).replace('.', ','),
-  weightUnit: user.weightUnit,
-});
+/** As typed; "" = not set. */
+const toValue = (user: User): string => (user.heightCm === null ? '' : String(user.heightCm).replace('.', ','));
 
 const HEIGHT_RANGE = `Entre ${LIMITS.HEIGHT_MIN_CM} y ${LIMITS.HEIGHT_MAX_CM} cm`;
 
-/** Mi progreso, block 1a: height + preferred unit (propagated to routines, workouts and charts). */
+/** Mi progreso: height (every weight in the app is in kg). */
 export function PhysicalCard(): JSX.Element {
   const user = useCurrentUser();
   const mutation = useUpdatePhysical();
-  const [values, setValues] = useState<FormValues>(() => toValues(user));
+  const [height, setHeight] = useState(() => toValue(user));
   const [errors, setErrors] = useState<FieldErrors>({});
-  const unchanged = parseDecimal(values.heightCm) === user.heightCm && values.weightUnit === user.weightUnit;
-
-  const edit = <K extends keyof FormValues>(field: K, value: FormValues[K]): void => {
-    setValues((current) => ({ ...current, [field]: value }));
-    mutation.reset();
-  };
+  const unchanged = parseDecimal(height) === user.heightCm;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    const result = validateWith(physicalProfileSchema, { heightCm: parseDecimal(values.heightCm), weightUnit: values.weightUnit });
-    if (!result.ok) return setErrors(result.errors.heightCm ? { ...result.errors, heightCm: HEIGHT_RANGE } : result.errors);
+    const result = validateWith(physicalProfileSchema, { heightCm: parseDecimal(height) });
+    if (!result.ok) return setErrors({ heightCm: HEIGHT_RANGE });
     setErrors({});
-    mutation.mutate(result.data, { onSuccess: (saved) => setValues(toValues(saved)) });
+    mutation.mutate(result.data, { onSuccess: (saved) => setHeight(toValue(saved)) });
   };
 
   return (
@@ -54,8 +40,8 @@ export function PhysicalCard(): JSX.Element {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,10rem)_1fr] sm:items-start">
+        <form noValidate onSubmit={handleSubmit} className="flex flex-wrap items-start gap-3">
+          <div className="w-40">
             <TextField
               label="Altura (cm)"
               inputMode="numeric"
@@ -64,16 +50,22 @@ export function PhysicalCard(): JSX.Element {
               maxLength={5}
               suffix="cm"
               hint="Opcional"
-              value={values.heightCm}
+              value={height}
               error={errors.heightCm}
-              onChange={(e) => edit('heightCm', e.target.value)}
+              onChange={(e) => {
+                setHeight(e.target.value);
+                mutation.reset();
+              }}
               className="tabular-nums"
             />
-            <WeightUnitSelector value={values.weightUnit} onChange={(unit) => edit('weightUnit', unit)} />
           </div>
-          {mutation.isError && <Alert message={getErrorMessage(mutation.error)} />}
-          {mutation.isSuccess && <Alert tone="success" message="Medidas guardadas." />}
-          <Button type="submit" icon={Save} loading={mutation.isPending} disabled={unchanged}>Guardar cambios</Button>
+          <div className="pt-7">
+            <Button type="submit" icon={Save} loading={mutation.isPending} disabled={unchanged}>Guardar</Button>
+          </div>
+          <div className="w-full empty:hidden">
+            {mutation.isError && <Alert message={getErrorMessage(mutation.error)} />}
+            {mutation.isSuccess && <Alert tone="success" message="Medidas guardadas." />}
+          </div>
         </form>
       </CardContent>
     </Card>

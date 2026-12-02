@@ -9,11 +9,11 @@ export const LIMITS = {
   SETS_PER_EXERCISE_MAX: 20,
 
   REPS_MAX: 100,
-  /** In the user's unit (kg or lb): 2000 leaves room for e.g. a heavy leg press in lb. */
+  /** kg: 2000 leaves room for any machine (e.g. a heavy leg press). */
   WEIGHT_MAX: 2000,
   RIR_MAX: 10,
 
-  /** Body weight (profile), in the user's unit. */
+  /** Body weight (profile), in kg. */
   BODY_WEIGHT_MIN: 20,
   BODY_WEIGHT_MAX: 500,
   /** Height in cm (Mi progreso). */

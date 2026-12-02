@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PhysicalProfileUpdate, WeightLog, WeightLogInput } from '@gym/shared';
+import type { PhysicalProfileUpdate, WeightLog, WeightLogInput, WeightLogUpdate } from '@gym/shared';
 import { profileApi, type WeightLogResult } from '../../services/profile.api';
 import { useAuth } from '../auth/auth-context';
 
@@ -9,7 +9,7 @@ export function useWeightLogs() {
   return useQuery<WeightLog[]>({ queryKey: WEIGHT_LOGS_KEY, queryFn: profileApi.weightLogs });
 }
 
-/** Height + preferred unit: the whole app relabels its weights at once (AuthContext). */
+/** Height (cm). */
 export function useUpdatePhysical() {
   const { updateUser } = useAuth();
   return useMutation({
@@ -18,7 +18,7 @@ export function useUpdatePhysical() {
   });
 }
 
-/** Shared by add / delete: new current weight into the session + refetch the history. */
+/** Shared by add / edit / delete: new current weight into the session + refetch the history. */
 function useWeightLogWrite<T>(mutationFn: (input: T) => Promise<WeightLogResult>) {
   const { updateUser } = useAuth();
   const queryClient = useQueryClient();
@@ -33,6 +33,10 @@ function useWeightLogWrite<T>(mutationFn: (input: T) => Promise<WeightLogResult>
 
 export function useAddWeightLog() {
   return useWeightLogWrite((input: WeightLogInput) => profileApi.addWeightLog(input));
+}
+
+export function useUpdateWeightLog() {
+  return useWeightLogWrite(({ logId, input }: { logId: string; input: WeightLogUpdate }) => profileApi.updateWeightLog(logId, input));
 }
 
 export function useDeleteWeightLog() {

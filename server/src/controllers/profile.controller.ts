@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import type { PersonalProfileUpdate, PhysicalProfileUpdate, WeightLogInput } from '@gym/shared';
+import type { PersonalProfileUpdate, PhysicalProfileUpdate, WeightLogInput, WeightLogUpdate } from '@gym/shared';
 import { userIdOf } from '../middlewares/auth.middleware.js';
 import type { WeightLogParams } from '../schemas/params.schema.js';
 import type { ProfileService } from '../services/profile.service.js';
@@ -29,6 +29,10 @@ export class ProfileController {
 
   addWeightLog = async (req: BodyRequest<WeightLogInput>, res: Response): Promise<void> => {
     sendSuccess(res, 201, await this.service.addWeightLog(userIdOf(req), req.body));
+  };
+
+  updateWeightLog = async (req: Request<WeightLogParams, unknown, WeightLogUpdate>, res: Response): Promise<void> => {
+    sendSuccess(res, 200, await this.service.updateWeightLog(userIdOf(req), req.params.logId, req.body));
   };
 
   deleteWeightLog = async (req: Request<WeightLogParams>, res: Response): Promise<void> => {

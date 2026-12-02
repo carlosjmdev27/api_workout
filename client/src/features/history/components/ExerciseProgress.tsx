@@ -1,7 +1,7 @@
 import { useId, useState, type JSX } from 'react';
 import type { WorkoutSession } from '@gym/shared';
 import { formatShortDate, formatWeight, signedDelta } from '../../../utils/format';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import { exerciseOptions, exerciseProgress, type ProgressPoint } from '../stats';
 import { Card } from '@/components/ui/card';
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
@@ -67,7 +67,7 @@ function MetricToggle({ metric, onChange }: { metric: Metric; onChange: (metric:
 
 /** Per-exercise progressive overload: Recharts chart (max weight / volume) + chronological table (the table view). */
 export function ExerciseProgress({ sessions }: { sessions: WorkoutSession[] }): JSX.Element {
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
   const options = exerciseOptions(sessions);
   const [selected, setSelected] = useState(options[0]?.key ?? '');
   const [metric, setMetric] = useState<Metric>('weight');

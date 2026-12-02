@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { formatDuration, formatWeight, signedDelta } from '../../../utils/format';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import type { TotalsComparison } from '../compare';
 
 function Tile({ label, value, delta }: { label: string; value: string; delta?: string | null }): JSX.Element {
@@ -21,7 +21,7 @@ interface SummaryTilesProps {
 /** Headline figures of a finished workout. */
 export function SummaryTiles({ durationSeconds, totals }: SummaryTilesProps): JSX.Element {
   const { current, previous } = totals;
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
   const delta = (now: number, before: number | undefined, unit?: string): string | null =>
     before === undefined ? null : signedDelta(now - before, unit);
 

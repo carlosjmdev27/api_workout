@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Database, Statement } from 'better-sqlite3';
-import { DEFAULT_WEIGHT_UNIT, isCountryCode, isWeightUnit, type User } from '@gym/shared';
+import { isCountryCode, isSex, type User } from '@gym/shared';
 import type {
   CreateUserResult,
   IdentityData,
@@ -26,13 +26,13 @@ interface UserRow {
   height_cm: number | null;
   created_at: string;
   body_weight: number | null;
-  weight_unit: string;
+  sex: string | null;
   email_verified: number;
   token_version: number;
 }
 
 const COLS = `id, email, username, password_hash, name, last_name, country, birth_date, height_cm,
-  created_at, body_weight, weight_unit, email_verified, token_version`;
+  created_at, body_weight, sex, email_verified, token_version`;
 
 const toUser = (row: UserRow): User => ({
   id: row.id,
@@ -46,7 +46,7 @@ const toUser = (row: UserRow): User => ({
   heightCm: row.height_cm,
   createdAt: row.created_at,
   bodyWeight: row.body_weight,
-  weightUnit: isWeightUnit(row.weight_unit) ? row.weight_unit : DEFAULT_WEIGHT_UNIT,
+  sex: row.sex !== null && isSex(row.sex) ? row.sex : null,
 });
 
 /** Which UNIQUE column was violated ("UNIQUE constraint failed: users.username"), if any. */
@@ -97,9 +97,9 @@ export class SqliteUserRepository implements UserRepository {
         db.prepare('UPDATE exercise_catalog SET user_id = ? WHERE is_custom = 1 AND user_id IS NULL'),
       ],
       updatePersonal: db.prepare(
-        'UPDATE users SET name = @name, last_name = @lastName, country = @country, birth_date = @birthDate WHERE id = @id',
+        'UPDATE users SET name = @name, last_name = @lastName, country = @country, birth_date = @birthDate, sex = @sex WHERE id = @id',
       ),
-      updatePhysical: db.prepare('UPDATE users SET height_cm = @heightCm, weight_unit = @weightUnit WHERE id = @id'),
+      updatePhysical: db.prepare('UPDATE users SET height_cm = @heightCm WHERE id = @id'),
       // UNIQUE indexes on email / username reject another account's value atomically.
       // A new email voids any pending reset link sent to the old one (SET reads the old row values).
       updateIdentity: db.prepare(

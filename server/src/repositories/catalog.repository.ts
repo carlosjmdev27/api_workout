@@ -14,4 +14,19 @@ export interface CatalogRepository {
    * already exists in the base list or among this user's exercises (checked atomically).
    */
   createCustom(userId: string, input: CatalogExerciseInput, normalizedName: string): Promise<CatalogExercise | null>;
+  /** Only this user's custom exercises, alphabetical. */
+  listCustom(userId: string): Promise<CatalogExercise[]>;
+  /**
+   * Edits one of the user's custom exercises; the new name is also given to the routine
+   * exercises linked to it (history keeps its own snapshot). `conflict`: the normalized
+   * name is a base exercise or another of the user's own.
+   */
+  updateCustom(userId: string, id: string, input: CatalogExerciseInput, normalizedName: string): Promise<CustomUpdateResult>;
+  /** Deletes one of the user's custom exercises; linked routine exercises are kept, just unlinked (FK SET NULL). */
+  deleteCustom(userId: string, id: string): Promise<boolean>;
 }
+
+export type CustomUpdateResult =
+  | { status: 'updated'; exercise: CatalogExercise }
+  | { status: 'conflict' }
+  | { status: 'missing' };

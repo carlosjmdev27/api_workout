@@ -1,14 +1,13 @@
 import type { Equipment, MuscleGroup } from '../catalog.js';
 import type { SetType } from '../set-types.js';
 import type { CountryCode } from '../countries.js';
-import type { WeightUnit } from '../weight-units.js';
+import type { Sex } from '../schemas/profile.schema.js';
 
-/** One weigh-in of the body weight history, in the unit it was recorded with. */
+/** One weigh-in of the body weight history (kg). At most one per day. */
 export interface WeightLog {
   id: string;
   weight: number;
-  unit: WeightUnit;
-  recordedAt: string; // ISO 8601
+  recordedAt: string; // YYYY-MM-DD (calendar day)
 }
 
 /** Entry of the exercise catalog (base list or created by the user). */
@@ -34,10 +33,9 @@ export interface User {
   birthDate: string | null;
   heightCm: number | null;
   createdAt: string;
-  /** Current body weight in `weightUnit`, or null if not set. */
+  /** Current body weight in kg (newest weigh-in), or null if not set. */
   bodyWeight: number | null;
-  /** Unit of every weight the user types and sees (no conversion of stored values). */
-  weightUnit: WeightUnit;
+  sex: Sex | null;
 }
 
 /**
@@ -158,4 +156,39 @@ export interface WorkoutSessionDetail extends WorkoutSession {
   dayName: string;
   routineId: string;
   routineName: string;
+}
+
+/** Personal record: the best set ever (more weight wins; same weight, more reps). */
+export interface PersonalRecord {
+  weight: number | null;
+  reps: number;
+  sessionId: string;
+  date: string; // ISO 8601 (completedAt)
+}
+
+/** A catalog exercise the user has trained at least once (any routine). */
+export interface TrainedExercise extends CatalogExercise {
+  sessionCount: number;
+  lastPerformedAt: string; // ISO 8601
+}
+
+/** One session of an exercise in the global progression. */
+export interface ExerciseSessionEntry {
+  sessionId: string;
+  date: string; // ISO 8601 (completedAt)
+  routineName: string;
+  dayName: string;
+  /** Best set of that session (null weight = bodyweight). */
+  bestWeight: number | null;
+  bestReps: number;
+  /** Σ weight × reps of the completed sets of this exercise in that session (kg). */
+  volume: number;
+}
+
+/** Global progression of one exercise across every routine, oldest session first. */
+export interface ExerciseProgressDetail {
+  exercise: CatalogExercise;
+  personalRecord: PersonalRecord | null;
+  sessionCount: number;
+  sessions: ExerciseSessionEntry[];
 }

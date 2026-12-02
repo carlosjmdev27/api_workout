@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { LIMITS, SET_TYPES } from '@gym/shared';
 import type { ExerciseEditor } from '../useExerciseEditor';
 import { SET_TYPE_LABELS, SET_TYPE_SHORT } from '../set-type-styles';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import { SET_EDITOR_GRID, SetRowEditor } from './SetRowEditor';
 
 const HEAD = 'text-[11px] font-medium uppercase tracking-wide text-muted-foreground';
@@ -11,7 +11,7 @@ const HEAD = 'text-[11px] font-medium uppercase tracking-wide text-muted-foregro
 /** Editable planned sets: one column header, dense rows and a "+ Añadir serie" footer row. */
 export function SetRowsEditor({ editor }: { editor: ExerciseEditor }): JSX.Element {
   const { values, errors, canAddSet, canRemoveSet } = editor;
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
 
   return (
     <fieldset>

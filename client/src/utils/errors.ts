@@ -19,6 +19,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_SESSION_DURATION: 'El entrenamiento dura demasiado (más de 10 h). Descártalo y empieza de nuevo.',
   CATALOG_EXERCISE_EXISTS: 'Ese ejercicio ya existe en el catálogo: búscalo en la lista.',
   INVALID_CATALOG_EXERCISE: 'El ejercicio del catálogo ya no existe. Elígelo de nuevo.',
+  CATALOG_EXERCISE_NOT_FOUND: 'Ese ejercicio ya no existe. Recarga la página.',
+  WEIGHT_LOG_DATE_EXISTS: 'Ya existe un registro de peso para esa fecha. Puedes editarlo en el listado.',
   PAYLOAD_TOO_LARGE: 'Los datos enviados son demasiado grandes.',
   INVALID_CREDENTIALS: 'Usuario, correo o contraseña incorrectos.',
   EMAIL_IN_USE: 'Ya existe una cuenta con ese email.',

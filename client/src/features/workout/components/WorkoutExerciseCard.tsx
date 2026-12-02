@@ -4,7 +4,7 @@ import { NotePanel, NoteToggleButton } from '../../../components/NoteToggle';
 import { MuscleBadge } from '../../catalog/components/MuscleBadge';
 import type { WorkoutGroup } from '../workout-model';
 import type { WorkoutSessionState } from '../useWorkoutSession';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import { WorkoutSetRow } from './WorkoutSetRow';
 
 interface WorkoutExerciseCardProps {
@@ -19,7 +19,7 @@ const FOOT_BUTTON =
 export function WorkoutExerciseCard({ group, session }: WorkoutExerciseCardProps): JSX.Element {
   const { exercise, rows, canAddExtra } = group;
   const [notesOpen, setNotesOpen] = useState(false);
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
   const notesId = useId();
   const done = rows.filter((row) => session.entryOf(row.key).completed).length;
   const lastRow = rows.at(-1);

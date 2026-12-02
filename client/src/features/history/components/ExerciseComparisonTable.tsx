@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { Trophy } from 'lucide-react';
 import { formatWeight, signedDelta } from '../../../utils/format';
-import { useWeightUnit } from '../../auth/useWeightUnit';
+import { WEIGHT_UNIT } from '@gym/shared';
 import type { ExerciseComparison } from '../compare';
 import type { BestSet } from '../stats';
 
@@ -10,7 +10,7 @@ const setText = (set: BestSet | null, unit: string): string =>
 
 /** Best set of each exercise today vs the previous session: real weight and reps only. */
 export function ExerciseComparisonTable({ rows }: { rows: ExerciseComparison[] }): JSX.Element {
-  const unit = useWeightUnit();
+  const unit = WEIGHT_UNIT;
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card p-4 shadow-sm">
       <table className="w-full min-w-[32rem] text-sm">

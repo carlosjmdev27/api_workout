@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { personalProfileSchema, physicalProfileSchema, weightLogInputSchema } from '@gym/shared';
+import { personalProfileSchema, physicalProfileSchema, weightLogInputSchema, weightLogUpdateSchema } from '@gym/shared';
 import type { ProfileController } from '../controllers/profile.controller.js';
 import { validateBody, validateParams } from '../middlewares/validate.middleware.js';
 import { weightLogParamsSchema } from '../schemas/params.schema.js';
@@ -12,6 +12,7 @@ export function createProfileRouter(controller: ProfileController): Router {
   router.put('/profile/physical', validateBody(physicalProfileSchema), controller.updatePhysical);
   router.get('/profile/weight-logs', controller.listWeightLogs);
   router.post('/profile/weight-logs', validateBody(weightLogInputSchema), controller.addWeightLog);
+  router.put('/profile/weight-logs/:logId', validateParams(weightLogParamsSchema), validateBody(weightLogUpdateSchema), controller.updateWeightLog);
   router.delete('/profile/weight-logs/:logId', validateParams(weightLogParamsSchema), controller.deleteWeightLog);
 
   return router;

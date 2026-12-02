@@ -56,7 +56,7 @@ export interface UserRepository {
   create(record: NewUserRecord): Promise<CreateUserResult>;
   /** Name, last name, country, birth date. null = the user does not exist. */
   updatePersonal(id: string, data: PersonalData): Promise<User | null>;
-  /** Height and preferred weight unit. null = the user does not exist. */
+  /** Height (cm). null = the user does not exist. */
   updatePhysical(id: string, data: PhysicalData): Promise<User | null>;
   /**
    * Username + email, with UNIQUE checked atomically. With `reverify`, in the same statement:

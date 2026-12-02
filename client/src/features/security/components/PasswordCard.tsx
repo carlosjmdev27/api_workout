@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert } from '../../../components/Alert';
 import { Button } from '../../../components/Button';
 import { PasswordField } from '../../../components/FormField';
-import { PasswordRequirements, passwordChecks } from '../../../components/PasswordRequirements';
+import { PasswordRequirements } from '../../../components/PasswordRequirements';
+import { passwordChecks } from '../../../utils/password';
 import { getErrorMessage } from '../../../utils/errors';
 import { validateWith, type FieldErrors } from '../../../utils/validation';
 import { useChangePassword } from '../hooks';

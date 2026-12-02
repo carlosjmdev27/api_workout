@@ -25,11 +25,10 @@ export function ageFrom(birthDate: string, today: string = todayInput()): number
 }
 
 /**
- * ISO datetime for a weigh-in picked as a local date: today -> now (keeps today's order),
- * another day -> that day at 12:00 local (stays on the same date in every time zone view).
+ * "YYYY-MM-DD" calendar day -> ISO datetime at 12:00 local, for date formatters and charts
+ * (midnight UTC would show the previous day in time zones behind UTC).
  */
-export function weighInTimestamp(dateInput: string, now: Date = new Date()): string {
-  if (dateInput === toLocalDateInput(now)) return now.toISOString();
-  const [y, m, d] = dateInput.split('-').map(Number) as [number, number, number];
+export function calendarDayToIso(day: string): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return new Date(y, m - 1, d, 12, 0, 0).toISOString();
 }
