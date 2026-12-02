@@ -4,6 +4,7 @@ import type { WorkoutDay, WorkoutDayDetail, WorkoutDayInput } from '@gym/shared'
 import type { WorkoutDayRepository } from '../workout-day.repository.js';
 import { RoutineToucher } from './routine-toucher.js';
 import type { DayRow } from './rows.js';
+import { TreeCopier } from './tree-copier.js';
 import { TreeReader } from './tree-reader.js';
 
 interface DayInsertParams {
@@ -29,11 +30,13 @@ export class SqliteWorkoutDayRepository implements WorkoutDayRepository {
   private readonly stmt: DayStatements;
   private readonly tree: TreeReader;
   private readonly touch: RoutineToucher;
+  private readonly copier: TreeCopier;
 
   constructor(db: Database) {
     this.db = db;
     this.tree = new TreeReader(db);
     this.touch = new RoutineToucher(db);
+    this.copier = new TreeCopier(db);
     this.stmt = {
       findRow: db.prepare('SELECT id, routine_id, name, position FROM workout_days WHERE id = ?'),
       routineName: db.prepare('SELECT name FROM routines WHERE id = ?'),
@@ -97,6 +100,17 @@ export class SqliteWorkoutDayRepository implements WorkoutDayRepository {
       orderedIds.forEach((dayId, index) => this.stmt.setPosition.run(index + 1, routineId, dayId));
       this.touch.routine(routineId);
       return this.tree.daysOfRoutine(routineId);
+    })();
+  }
+
+  async duplicate(dayId: string, name: string): Promise<WorkoutDay | null> {
+    return this.db.transaction((): WorkoutDay | null => {
+      const source = this.stmt.findRow.get(dayId);
+      if (!source) return null;
+      const position = this.stmt.nextPosition.get(source.routine_id)?.next ?? 1;
+      const id = this.copier.copyDay(dayId, source.routine_id, name, position);
+      this.touch.routine(source.routine_id);
+      return this.getDay(id);
     })();
   }
 

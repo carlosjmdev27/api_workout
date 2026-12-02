@@ -2,10 +2,11 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Express } from 'express';
 import { createApp } from './app.js';
-import { appUrlOf, webUrlOf, type Env } from './config/env.js';
+import { appUrlOf, webUrlOf, type Env } from './config/env.schema.js';
 import { SERVER_ROOT } from './config/paths.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { CatalogController } from './controllers/catalog.controller.js';
+import { ExportController } from './controllers/export.controller.js';
 import { ProfileController } from './controllers/profile.controller.js';
 import { ProgressController } from './controllers/progress.controller.js';
 import { DayExerciseController } from './controllers/day-exercise.controller.js';
@@ -16,6 +17,7 @@ import { authenticate } from './middlewares/auth.middleware.js';
 import { openDatabase } from './repositories/sqlite/connection.js';
 import { SqliteCatalogRepository } from './repositories/sqlite/sqlite-catalog.repository.js';
 import { SqliteDayExerciseRepository } from './repositories/sqlite/sqlite-day-exercise.repository.js';
+import { SqliteExportRepository } from './repositories/sqlite/sqlite-export.repository.js';
 import { SqlitePasswordResetRepository } from './repositories/sqlite/sqlite-password-reset.repository.js';
 import { SqliteProgressRepository } from './repositories/sqlite/sqlite-progress.repository.js';
 import { SqliteOwnershipRepository } from './repositories/sqlite/sqlite-ownership.repository.js';
@@ -28,9 +30,10 @@ import { AccessGuard } from './services/access.guard.js';
 import { AuthService } from './services/auth.service.js';
 import { CatalogService } from './services/catalog.service.js';
 import { DayExerciseService } from './services/day-exercise.service.js';
-import { DnsEmailDomainChecker } from './services/email-domain.service.js';
+import { DnsEmailDomainChecker, type EmailDomainChecker } from './services/email-domain.service.js';
 import { BrevoEmailSender, ConsoleEmailSender, type EmailSender } from './services/email.service.js';
 import { EmailVerificationService } from './services/verification.service.js';
+import { ExportService } from './services/export.service.js';
 import { PasswordResetService } from './services/password-reset.service.js';
 import { PasswordService } from './services/password.service.js';
 import { ProfileService } from './services/profile.service.js';
@@ -43,6 +46,12 @@ import { WorkoutDayService } from './services/workout-day.service.js';
 export interface Container {
   app: Express;
   close: () => void;
+}
+
+/** Test doubles for the outside world (tests: no real email, no DNS lookups). */
+export interface ContainerOverrides {
+  emailSender?: EmailSender;
+  emailDomains?: EmailDomainChecker;
 }
 
 /**
@@ -65,7 +74,7 @@ function emailSenderFor(env: Env): EmailSender {
   return new ConsoleEmailSender();
 }
 
-export function buildContainer(env: Env): Container {
+export function buildContainer(env: Env, overrides: ContainerOverrides = {}): Container {
   const databasePath = resolve(SERVER_ROOT, env.DATABASE_PATH);
   console.log(`SQLite database: ${databasePath}`); // On Railway it must be inside the volume (/app/data).
   const db = openDatabase(databasePath);
@@ -73,20 +82,23 @@ export function buildContainer(env: Env): Container {
 
   const access = new AccessGuard(new SqliteOwnershipRepository(db));
   const users = new SqliteUserRepository(db);
-  const sender = emailSenderFor(env);
+  const sender = overrides.emailSender ?? emailSenderFor(env);
   const passwords = new PasswordService();
   const verification = new EmailVerificationService(users, sender, appUrlOf(env));
   const resets = new PasswordResetService({ users, resets: new SqlitePasswordResetRepository(db), passwords, sender, webUrl: webUrlOf(env) });
   const authService = new AuthService(
-    { users, passwords, tokens: new TokenService(env.JWT_SECRET), verification, emailDomains: new DnsEmailDomainChecker() },
+    { users, passwords, tokens: new TokenService(env.JWT_SECRET), verification, emailDomains: overrides.emailDomains ?? new DnsEmailDomainChecker() },
     { allowRegistration: env.ALLOW_REGISTRATION, requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION },
   );
-  const profileService = new ProfileService(users, new SqliteWeightLogRepository(db));
-  const routineService = new RoutineService(new SqliteRoutineRepository(db), access);
+  const routineRepository = new SqliteRoutineRepository(db);
+  const weightLogs = new SqliteWeightLogRepository(db);
+  const routineService = new RoutineService(routineRepository, access);
   const dayService = new WorkoutDayService(new SqliteWorkoutDayRepository(db), access);
   const catalogRepository = new SqliteCatalogRepository(db);
   const catalogService = new CatalogService(catalogRepository);
-  const progressService = new ProgressService(new SqliteProgressRepository(db), catalogRepository);
+  const progressService = new ProgressService(new SqliteProgressRepository(db), catalogRepository, dayService);
+  const exportService = new ExportService({ users, routines: routineRepository, weightLogs, catalog: catalogRepository, history: new SqliteExportRepository(db) });
+  const profileService = new ProfileService(users, weightLogs);
   const exerciseService = new DayExerciseService(new SqliteDayExerciseRepository(db), dayService, catalogService, access);
   const sessionService = new SessionService(new SqliteSessionRepository(db), dayService, access);
 
@@ -106,6 +118,7 @@ export function buildContainer(env: Env): Container {
       catalog: new CatalogController(catalogService),
       profile: new ProfileController(profileService),
       progress: new ProgressController(progressService),
+      exportData: new ExportController(exportService),
     },
   });
 

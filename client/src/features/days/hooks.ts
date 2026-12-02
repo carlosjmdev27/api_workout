@@ -36,6 +36,14 @@ export function useDeleteDay(routineId: string) {
   });
 }
 
+export function useDuplicateDay(routineId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (dayId: string) => daysApi.duplicate(routineId, dayId),
+    onSuccess: () => refreshRoutine(queryClient, routineId),
+  });
+}
+
 export function useReorderDays(routineId: string) {
   const queryClient = useQueryClient();
   return useMutation({

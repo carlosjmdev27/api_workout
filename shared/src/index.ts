@@ -24,6 +24,7 @@ export * from './schemas/session.schema.js';
 export * from './schemas/catalog.schema.js';
 export * from './schemas/auth.schema.js';
 export * from './schemas/profile.schema.js';
+export * from './schemas/progress.schema.js';
 export { COUNTRIES, COUNTRY_CODES, countryName, isCountryCode, type CountryCode } from './countries.js';
 
 export type * from './types/domain.types.js';

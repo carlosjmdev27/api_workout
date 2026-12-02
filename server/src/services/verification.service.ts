@@ -2,6 +2,7 @@ import { LIMITS, oneTimeTokenSchema } from '@gym/shared';
 import type { UserRepository, VerificationTicket } from '../repositories/user.repository.js';
 import type { EmailSender } from './email.service.js';
 import { escapeHtml, newOneTimeToken, sha256 } from './one-time-token.js';
+import { logError } from '../logging/logger.js';
 
 /**
  * Email confirmation: 32 random bytes (hex) go in the link; only their SHA-256 is stored,
@@ -40,7 +41,7 @@ export class EmailVerificationService {
       });
       return true;
     } catch (error) {
-      console.error(`Could not send the confirmation email: ${error instanceof Error ? error.message : String(error)}`);
+      logError('confirmation_email_failed', error);
       return false;
     }
   }

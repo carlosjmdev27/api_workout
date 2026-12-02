@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react';
-import { ChevronLeft, ChevronRight, History, Pencil, Play, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, History, Pencil, Play, Trash2 } from 'lucide-react';
 import type { WorkoutDay } from '@gym/shared';
+import { Alert } from '../../../components/Alert';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { IconButton } from '../../../components/IconButton';
 import { LinkButton } from '../../../components/LinkButton';
@@ -8,7 +9,7 @@ import { getErrorMessage } from '../../../utils/errors';
 import { pluralize } from '../../../utils/format';
 import { DayExercises } from '../../exercises/components/DayExercises';
 import { activeWorkoutPath } from '../../workout/active-workout';
-import { useDeleteDay, useRenameDay } from '../hooks';
+import { useDeleteDay, useDuplicateDay, useRenameDay } from '../hooks';
 import { DayNameDialog } from './DayNameDialog';
 import { tabId } from '../tab-ids';
 
@@ -18,17 +19,21 @@ interface DayPanelProps {
   panelId: string;
   isFirst: boolean;
   isLast: boolean;
+  /** False when the routine already has the maximum number of tables. */
+  canDuplicate: boolean;
   moving: boolean;
   onMove: (offset: -1 | 1) => void;
   onDeleted: () => void;
+  onDuplicated: (dayId: string) => void;
 }
 
 /** Content of the selected table: its actions and its exercises. */
-export function DayPanel({ routineId, day, panelId, isFirst, isLast, moving, onMove, onDeleted }: DayPanelProps): JSX.Element {
+export function DayPanel({ routineId, day, panelId, isFirst, isLast, canDuplicate, moving, onMove, onDeleted, onDuplicated }: DayPanelProps): JSX.Element {
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const renameMutation = useRenameDay(routineId);
   const deleteMutation = useDeleteDay(routineId);
+  const duplicateMutation = useDuplicateDay(routineId);
   const setCount = day.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
 
   const openRename = (): void => {
@@ -60,9 +65,17 @@ export function DayPanel({ routineId, day, panelId, isFirst, isLast, moving, onM
           <IconButton icon={ChevronLeft} label="Mover tabla a la izquierda" onClick={() => onMove(-1)} disabled={isFirst || moving} />
           <IconButton icon={ChevronRight} label="Mover tabla a la derecha" onClick={() => onMove(1)} disabled={isLast || moving} />
           <IconButton icon={Pencil} label="Renombrar tabla" onClick={openRename} />
+          <IconButton
+            icon={Copy}
+            label={canDuplicate ? 'Duplicar tabla' : 'Duplicar tabla (límite de tablas alcanzado)'}
+            disabled={!canDuplicate || duplicateMutation.isPending}
+            onClick={() => duplicateMutation.mutate(day.id, { onSuccess: (copy) => onDuplicated(copy.id) })}
+          />
           <IconButton icon={Trash2} tone="danger" label="Eliminar tabla" onClick={() => setDeleteOpen(true)} />
         </div>
       </div>
+
+      {duplicateMutation.isError && <Alert message={getErrorMessage(duplicateMutation.error)} />}
 
       <DayExercises routineId={routineId} dayId={day.id} exercises={day.exercises} />
 

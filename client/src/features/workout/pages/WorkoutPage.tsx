@@ -1,6 +1,6 @@
 import { useState, type JSX } from 'react';
 import { Flag, Play, Trash2 } from 'lucide-react';
-import { LIMITS, type WorkoutDayDetail, type WorkoutSession } from '@gym/shared';
+import { LIMITS, type ExerciseLastMark, type WorkoutDayDetail, type WorkoutSession } from '@gym/shared';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '../../../components/Alert';
 import { Button } from '../../../components/Button';
@@ -14,10 +14,17 @@ import { activeWorkoutPath, clearActiveWorkout, useActiveWorkout } from '../acti
 import { FinishPendingDialog } from '../components/FinishPendingDialog';
 import { WorkoutExerciseCard } from '../components/WorkoutExerciseCard';
 import { WorkoutTopBar } from '../components/WorkoutTopBar';
-import { useCreateSession, useDayHistoryQuery, useDayQuery } from '../hooks';
+import { useCreateSession, useDayHistoryQuery, useDayQuery, useLastMarksQuery } from '../hooks';
 import { useWorkoutSession } from '../useWorkoutSession';
 
-function ActiveWorkout({ day, lastSession }: { day: WorkoutDayDetail; lastSession: WorkoutSession | undefined }): JSX.Element {
+interface ActiveWorkoutProps {
+  day: WorkoutDayDetail;
+  lastSession: WorkoutSession | undefined;
+  /** Last mark per day exercise id, from any routine (empty while loading or on error). */
+  lastMarks: ReadonlyMap<string, ExerciseLastMark>;
+}
+
+function ActiveWorkout({ day, lastSession, lastMarks }: ActiveWorkoutProps): JSX.Element {
   const session = useWorkoutSession(day, lastSession);
   const createMutation = useCreateSession(day.id);
   const [dialog, setDialog] = useState<'cancel' | 'pending' | null>(null);
@@ -52,7 +59,7 @@ function ActiveWorkout({ day, lastSession }: { day: WorkoutDayDetail; lastSessio
       </p>
 
       <ol className="space-y-3">
-        {session.groups.map((group) => <WorkoutExerciseCard key={group.exercise.id} group={group} session={session} />)}
+        {session.groups.map((group) => <WorkoutExerciseCard key={group.exercise.id} group={group} session={session} lastMark={lastMarks.get(group.exercise.id)} />)}
       </ol>
 
       <div className="mt-6">
@@ -93,6 +100,9 @@ export function WorkoutPage(): JSX.Element {
   const day = useDayQuery(dayId);
   const history = useDayHistoryQuery(dayId);
   const active = useActiveWorkout();
+  // Optional extra: the workout never waits for it nor fails because of it.
+  const marks = useLastMarksQuery(dayId);
+  const lastMarks = new Map((marks.data ?? []).map((mark) => [mark.dayExerciseId, mark]));
   useDocumentTitle(day.data ? `Entrenando: ${day.data.name}` : 'Entrenamiento');
 
   if (day.isPending || history.isPending) return <LoadingState label="Preparando el entrenamiento…" />;
@@ -102,5 +112,5 @@ export function WorkoutPage(): JSX.Element {
     return <ErrorState message="Esta tabla todavía no tiene ejercicios. Añádelos antes de empezar a entrenar." backTo={`/routines/${day.data.routineId}?day=${day.data.id}`} />;
   }
   if (active && active.dayId !== dayId) return <OtherWorkoutInProgress dayName={active.dayName} otherDayId={active.dayId} />;
-  return <ActiveWorkout key={dayId} day={day.data} lastSession={history.data[0]} />;
+  return <ActiveWorkout key={dayId} day={day.data} lastSession={history.data[0]} lastMarks={lastMarks} />;
 }

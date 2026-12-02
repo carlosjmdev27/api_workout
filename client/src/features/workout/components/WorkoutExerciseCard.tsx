@@ -1,22 +1,39 @@
 import { useId, useState, type JSX } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { History, Minus, Plus } from 'lucide-react';
 import { NotePanel, NoteToggleButton } from '../../../components/NoteToggle';
 import { MuscleBadge } from '../../catalog/components/MuscleBadge';
 import type { WorkoutGroup } from '../workout-model';
 import type { WorkoutSessionState } from '../useWorkoutSession';
-import { WEIGHT_UNIT } from '@gym/shared';
+import { WEIGHT_UNIT, type ExerciseLastMark } from '@gym/shared';
+import { formatShortDate, formatWeight } from '../../../utils/format';
 import { WorkoutSetRow } from './WorkoutSetRow';
 
 interface WorkoutExerciseCardProps {
   group: WorkoutGroup;
   session: WorkoutSessionState;
+  lastMark?: ExerciseLastMark | undefined;
 }
 
 const HEAD = 'py-1 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground';
 const FOOT_BUTTON =
   'inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:text-muted-foreground/70';
 
-export function WorkoutExerciseCard({ group, session }: WorkoutExerciseCardProps): JSX.Element {
+/** "Última: 80 kg × 8 · 28 nov · Torso B": best set of the last time, from any routine. */
+function LastMarkLine({ mark }: { mark: ExerciseLastMark }): JSX.Element {
+  const set = `${mark.weight === null ? 'sin peso' : formatWeight(mark.weight, WEIGHT_UNIT)} × ${mark.reps}`;
+  return (
+    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+      <History className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>
+        Última: <strong className="font-semibold tabular-nums text-foreground">{set}</strong>
+        <span className="tabular-nums"> · {formatShortDate(mark.date)}</span>
+        <span> · {mark.dayName}</span>
+      </span>
+    </p>
+  );
+}
+
+export function WorkoutExerciseCard({ group, session, lastMark }: WorkoutExerciseCardProps): JSX.Element {
   const { exercise, rows, canAddExtra } = group;
   const [notesOpen, setNotesOpen] = useState(false);
   const unit = WEIGHT_UNIT;
@@ -45,6 +62,7 @@ export function WorkoutExerciseCard({ group, session }: WorkoutExerciseCardProps
           </span>
         </div>
       </div>
+      {lastMark && <LastMarkLine mark={lastMark} />}
       {exercise.notes && <NotePanel id={notesId} open={notesOpen} text={exercise.notes} />}
 
       <table className="mt-1 w-full table-fixed text-sm">

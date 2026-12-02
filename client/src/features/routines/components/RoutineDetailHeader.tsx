@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react';
-import { CalendarClock, ListChecks, Pencil, Trash2 } from 'lucide-react';
+import { CalendarClock, Copy, ListChecks, Pencil, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Alert } from '../../../components/Alert';
 import { Button } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { LinkButton } from '../../../components/LinkButton';
@@ -8,18 +9,23 @@ import { PageHeader } from '../../../components/PageHeader';
 import type { RoutineDetail } from '@gym/shared';
 import { getErrorMessage } from '../../../utils/errors';
 import { formatDate, pluralize } from '../../../utils/format';
-import { useDeleteRoutine } from '../hooks';
+import { useDeleteRoutine, useDuplicateRoutine } from '../hooks';
 
 /** Title, metadata and Edit / Delete actions of a routine. */
 export function RoutineDetailHeader({ routine }: { routine: RoutineDetail }): JSX.Element {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const deleteMutation = useDeleteRoutine();
+  const duplicateMutation = useDuplicateRoutine();
   const navigate = useNavigate();
 
   const handleDelete = (): void => {
     deleteMutation.mutate(routine.id, {
       onSuccess: () => navigate('/', { replace: true }),
     });
+  };
+
+  const handleDuplicate = (): void => {
+    duplicateMutation.mutate(routine.id, { onSuccess: (copy) => navigate(`/routines/${copy.id}`) });
   };
 
   const closeConfirm = (): void => {
@@ -37,6 +43,9 @@ export function RoutineDetailHeader({ routine }: { routine: RoutineDetail }): JS
             <LinkButton to={`/routines/${routine.id}/edit`} variant="secondary" size="sm" icon={Pencil}>
               Editar
             </LinkButton>
+            <Button variant="secondary" size="sm" icon={Copy} loading={duplicateMutation.isPending} onClick={handleDuplicate}>
+              Duplicar
+            </Button>
             <Button variant="secondary" size="sm" icon={Trash2} onClick={() => setConfirmOpen(true)}>
               Eliminar
             </Button>
@@ -54,6 +63,7 @@ export function RoutineDetailHeader({ routine }: { routine: RoutineDetail }): JS
           </span>
         </div>
       </PageHeader>
+      {duplicateMutation.isError && <Alert message={getErrorMessage(duplicateMutation.error)} />}
 
       <ConfirmDialog
         open={confirmOpen}

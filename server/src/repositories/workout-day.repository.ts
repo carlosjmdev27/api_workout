@@ -11,4 +11,6 @@ export interface WorkoutDayRepository {
   /** Deletes the day (with its exercises and history) and closes the gap in `order`. */
   delete(dayId: string): Promise<boolean>;
   reorder(routineId: string, orderedIds: readonly string[]): Promise<WorkoutDay[]>;
+  /** Copy of the day (exercises + planned sets, no history) appended at the end of its routine. */
+  duplicate(dayId: string, name: string): Promise<WorkoutDay | null>;
 }

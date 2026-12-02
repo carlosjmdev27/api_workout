@@ -109,6 +109,21 @@ export async function requestVoid(method: HttpMethod, path: string): Promise<voi
   if (!response.ok) throw await toApiError(response);
 }
 
+/** A file answered by the API (export): its bytes and the name from Content-Disposition. */
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string;
+}
+
+/** GET of a file download (authenticated, so it cannot be a plain link). */
+export async function requestFile(path: string, fallbackName: string): Promise<DownloadedFile> {
+  const response = await send('GET', path);
+  if (!response.ok) throw await toApiError(response);
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+  return { blob: await response.blob(), filename };
+}
+
 /** 204 No Content endpoints that take a JSON body (e.g. change password). */
 export async function requestVoidWithBody(method: HttpMethod, path: string, body: unknown): Promise<void> {
   const response = await send(method, path, body);

@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import type { ReorderDaysInput, WorkoutDayInput } from '@gym/shared';
-import type { DayParams, RoutineParams } from '../schemas/params.schema.js';
+import type { DayParams, RoutineDayParams, RoutineParams } from '../schemas/params.schema.js';
 import type { WorkoutDayService } from '../services/workout-day.service.js';
 import { userIdOf } from '../middlewares/auth.middleware.js';
 import { sendNoContent, sendSuccess } from './response.js';
@@ -36,5 +36,9 @@ export class WorkoutDayController {
   delete = async (req: Request<DayParams>, res: Response): Promise<void> => {
     await this.service.delete(userIdOf(req), req.params.dayId);
     sendNoContent(res);
+  };
+
+  duplicate = async (req: Request<RoutineDayParams>, res: Response): Promise<void> => {
+    sendSuccess(res, 201, await this.service.duplicate(userIdOf(req), req.params.routineId, req.params.dayId));
   };
 }

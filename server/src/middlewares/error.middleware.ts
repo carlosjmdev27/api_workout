@@ -1,6 +1,8 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { z } from 'zod';
 import { AppError } from '../errors/app-error.js';
+import { logError } from '../logging/logger.js';
+import { currentRequest } from '../logging/request-context.js';
 import type { ApiError } from '@gym/shared';
 
 interface HttpErrorShape {
@@ -52,7 +54,10 @@ export function errorHandler(isProduction: boolean): ErrorRequestHandler {
     const { status, body } = toResponse(error);
 
     if (status >= 500) {
-      console.error(error); // Full detail stays in the server logs only.
+      // Full detail (with requestId, method and path) stays in the server logs only.
+      logError('unhandled_error', error, { status });
+      const requestId = currentRequest()?.requestId;
+      if (requestId) body.error.requestId = requestId;
       if (!isProduction && error instanceof Error && error.stack) {
         body.error.stack = error.stack;
       }

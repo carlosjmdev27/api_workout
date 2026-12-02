@@ -192,3 +192,34 @@ export interface ExerciseProgressDetail {
   sessionCount: number;
   sessions: ExerciseSessionEntry[];
 }
+
+/** Last mark of a routine exercise: best set of the latest session where it was done (any routine). */
+export interface ExerciseLastMark {
+  dayExerciseId: string;
+  weight: number | null;
+  reps: number;
+  date: string; // ISO 8601 (completedAt of that session)
+  routineName: string;
+  dayName: string;
+}
+
+/** Effective sets (no warm-ups) and volume of one muscle group in a week. */
+export interface MuscleWeekStats {
+  sets: number;
+  /** Σ weight × reps (kg). */
+  volume: number;
+}
+
+/** One muscle group in the weekly volume (null = exercise not linked to the catalog). */
+export interface MuscleGroupVolume {
+  muscleGroup: MuscleGroup | null;
+  current: MuscleWeekStats;
+  previous: MuscleWeekStats;
+}
+
+/** Weekly volume per muscle group: the week starting at `weekStart` vs. the week before. */
+export interface WeeklyVolume {
+  weekStart: string; // ISO 8601 instant (local Monday 00:00 of the client)
+  previousWeekStart: string;
+  groups: MuscleGroupVolume[];
+}

@@ -39,4 +39,8 @@ export class RoutineController {
     await this.service.delete(userIdOf(req), req.params.routineId);
     sendNoContent(res);
   };
+
+  duplicate = async (req: Request<RoutineParams>, res: Response): Promise<void> => {
+    sendSuccess(res, 201, await this.service.duplicate(userIdOf(req), req.params.routineId));
+  };
 }

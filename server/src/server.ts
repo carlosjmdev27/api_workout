@@ -1,5 +1,6 @@
 import { env } from './config/env.js';
 import { buildContainer } from './container.js';
+import { logError } from './logging/logger.js';
 
 /** Railway sends SIGTERM and kills the process a few seconds later: never hang on shutdown. */
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -26,3 +27,6 @@ function shutdown(signal: NodeJS.Signals): void {
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+
+// Last line of defence: an unexpected rejection is logged (structured), never silently lost.
+process.on('unhandledRejection', (reason) => logError('unhandled_rejection', reason));

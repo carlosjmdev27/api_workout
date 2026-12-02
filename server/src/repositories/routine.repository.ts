@@ -19,4 +19,6 @@ export interface RoutineRepository {
   update(id: string, input: RoutineUpdate): Promise<Routine | null>;
   /** Deletes the routine and everything below it (days, exercises, sets, history). */
   delete(id: string): Promise<boolean>;
+  /** New routine for `userId` copying every day, exercise and planned set (no history). Null if the source is gone. */
+  duplicate(userId: string, sourceId: string, name: string): Promise<RoutineDetail | null>;
 }

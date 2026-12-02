@@ -32,3 +32,22 @@ export function calendarDayToIso(day: string): string {
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
   return new Date(y, m - 1, d, 12, 0, 0).toISOString();
 }
+
+export interface LocalWeekBounds {
+  previousWeekStart: string;
+  weekStart: string;
+  weekEnd: string;
+}
+
+/**
+ * Previous, current and next local Mondays 00:00 as ISO instants (weekly volume). Built with
+ * calendar arithmetic, so a week with a DST change keeps its real 167 / 169 hours.
+ */
+export function localWeekBounds(now: Date = new Date()): LocalWeekBounds {
+  const monday = (offsetDays: number): string => {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    day.setDate(day.getDate() - ((day.getDay() + 6) % 7) + offsetDays);
+    return day.toISOString();
+  };
+  return { previousWeekStart: monday(-7), weekStart: monday(0), weekEnd: monday(7) };
+}

@@ -14,6 +14,7 @@ export function createRoutineRouter(controller: RoutineController): Router {
   router.get('/routines/:routineId', byRoutine, controller.getById);
   router.put('/routines/:routineId', byRoutine, validateBody(routineUpdateSchema), controller.update);
   router.delete('/routines/:routineId', byRoutine, controller.delete);
+  router.post('/routines/:routineId/duplicate', byRoutine, controller.duplicate);
 
   return router;
 }

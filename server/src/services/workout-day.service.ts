@@ -1,7 +1,14 @@
 import { LIMITS, type WorkoutDay, type WorkoutDayDetail, type WorkoutDayInput } from '@gym/shared';
 import type { WorkoutDayRepository } from '../repositories/workout-day.repository.js';
 import type { AccessGuard } from './access.guard.js';
+import { copyName } from './copy-name.js';
 import { assertSameIds, dayNotFound, limitReached } from './errors.js';
+
+function assertRoomForDay(current: readonly WorkoutDay[]): void {
+  if (current.length >= LIMITS.DAYS_PER_ROUTINE_MAX) {
+    throw limitReached('DAY_LIMIT_REACHED', 'workout days per routine', LIMITS.DAYS_PER_ROUTINE_MAX);
+  }
+}
 
 /** Business logic for the workout days ("tablas") of a routine. Every call is scoped to a user. */
 export class WorkoutDayService {
@@ -27,10 +34,19 @@ export class WorkoutDayService {
 
   async create(userId: string, routineId: string, input: WorkoutDayInput): Promise<WorkoutDay> {
     const current = await this.listByRoutine(userId, routineId);
-    if (current.length >= LIMITS.DAYS_PER_ROUTINE_MAX) {
-      throw limitReached('DAY_LIMIT_REACHED', 'workout days per routine', LIMITS.DAYS_PER_ROUTINE_MAX);
-    }
+    assertRoomForDay(current);
     return this.days.create(routineId, input);
+  }
+
+  /** Copy of a day of this routine ("<name> (Copia)", same exercises and sets) appended at the end. */
+  async duplicate(userId: string, routineId: string, dayId: string): Promise<WorkoutDay> {
+    const current = await this.listByRoutine(userId, routineId);
+    const source = current.find((day) => day.id === dayId);
+    if (!source) throw dayNotFound(dayId); // Also when the day belongs to another routine.
+    assertRoomForDay(current);
+    const copy = await this.days.duplicate(dayId, copyName(source.name));
+    if (!copy) throw dayNotFound(dayId);
+    return copy;
   }
 
   async rename(userId: string, dayId: string, input: WorkoutDayInput): Promise<WorkoutDay> {

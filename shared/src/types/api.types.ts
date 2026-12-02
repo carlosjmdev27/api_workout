@@ -17,5 +17,7 @@ export interface ApiError {
     message: string;
     details?: ApiErrorDetail[];
     stack?: string; // Only outside production.
+    /** Unexpected errors (5xx): id to find the request in the server logs. */
+    requestId?: string;
   };
 }

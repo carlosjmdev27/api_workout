@@ -1,7 +1,8 @@
 import { Router } from 'express';
+import { weeklyVolumeQuerySchema } from '@gym/shared';
 import type { ProgressController } from '../controllers/progress.controller.js';
-import { validateParams } from '../middlewares/validate.middleware.js';
-import { progressParamsSchema } from '../schemas/params.schema.js';
+import { validateParams, validateQuery } from '../middlewares/validate.middleware.js';
+import { dayParamsSchema, progressParamsSchema } from '../schemas/params.schema.js';
 
 /** Mounted after requireAuth: only the logged-in user's sessions are read. */
 export function createProgressRouter(controller: ProgressController): Router {
@@ -9,6 +10,9 @@ export function createProgressRouter(controller: ProgressController): Router {
 
   router.get('/progress/exercises', controller.listExercises);
   router.get('/progress/exercises/:catalogExerciseId', validateParams(progressParamsSchema), controller.exerciseDetail);
+  router.get('/progress/weekly-volume', validateQuery(weeklyVolumeQuerySchema), controller.weeklyVolume);
+  // Active workout: last mark of each exercise of the day, from any routine.
+  router.get('/days/:dayId/last-marks', validateParams(dayParamsSchema), controller.lastMarks);
 
   return router;
 }

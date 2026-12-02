@@ -13,6 +13,7 @@ import type { AuthService } from '../services/auth.service.js';
 import type { PasswordResetService } from '../services/password-reset.service.js';
 import type { EmailVerificationService } from '../services/verification.service.js';
 import { sendNoContent, sendSuccess } from './response.js';
+import { logError } from '../logging/logger.js';
 
 type BodyRequest<T> = Request<Record<string, string>, unknown, T>;
 
@@ -50,7 +51,7 @@ export class AuthController {
   /** Always 202, whether or not the account exists (see EmailVerificationService.resend). */
   resendVerification = (req: BodyRequest<ResendVerificationInput>, res: Response): void => {
     void this.verification.resend(req.body.identifier).catch((error: unknown) => {
-      console.error('Resend verification failed:', error instanceof Error ? error.message : error);
+      logError('resend_verification_failed', error);
     });
     sendSuccess(res, 202, { requested: true });
   };
@@ -58,7 +59,7 @@ export class AuthController {
   /** Always 202 and answered before any email work (see PasswordResetService.request). */
   forgotPassword = (req: BodyRequest<ForgotPasswordInput>, res: Response): void => {
     void this.resets.request(req.body.email).catch((error: unknown) => {
-      console.error('Password reset email failed:', error instanceof Error ? error.message : error);
+      logError('password_reset_email_failed', error);
     });
     sendSuccess(res, 202, { requested: true });
   };

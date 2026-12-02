@@ -1,7 +1,17 @@
-import { isBetterSet, type ExerciseProgressDetail, type ExerciseSessionEntry, type PersonalRecord, type TrainedExercise } from '@gym/shared';
+import {
+  isBetterSet,
+  type ExerciseLastMark,
+  type ExerciseProgressDetail,
+  type ExerciseSessionEntry,
+  type PersonalRecord,
+  type TrainedExercise,
+  type WeeklyVolume,
+} from '@gym/shared';
 import { NotFoundError } from '../errors/app-error.js';
 import type { CatalogRepository } from '../repositories/catalog.repository.js';
 import type { ExerciseSetRecord, ProgressRepository } from '../repositories/progress.repository.js';
+import { toWeeklyVolume, weekRange, type WeekBounds } from './weekly-volume.js';
+import type { WorkoutDayService } from './workout-day.service.js';
 
 /** One entry per session (input sorted by session), with its best set and volume. */
 function toSessions(sets: ExerciseSetRecord[]): ExerciseSessionEntry[] {
@@ -37,10 +47,12 @@ function personalRecord(sessions: ExerciseSessionEntry[]): PersonalRecord | null
 export class ProgressService {
   private readonly progress: ProgressRepository;
   private readonly catalog: CatalogRepository;
+  private readonly days: WorkoutDayService;
 
-  constructor(progress: ProgressRepository, catalog: CatalogRepository) {
+  constructor(progress: ProgressRepository, catalog: CatalogRepository, days: WorkoutDayService) {
     this.progress = progress;
     this.catalog = catalog;
+    this.days = days;
   }
 
   listTrained(userId: string): Promise<TrainedExercise[]> {
@@ -53,5 +65,28 @@ export class ProgressService {
     if (!exercise) throw new NotFoundError('CATALOG_EXERCISE_NOT_FOUND', 'Exercise not found');
     const sessions = toSessions(await this.progress.setsOf(userId, catalogExerciseId));
     return { exercise, personalRecord: personalRecord(sessions), sessionCount: sessions.length, sessions };
+  }
+
+  /**
+   * Last mark of each exercise of the day (best set of the latest session where it was done,
+   * in any routine), found by its catalog link or, without one, by its normalized name.
+   */
+  async lastMarks(userId: string, dayId: string): Promise<ExerciseLastMark[]> {
+    const day = await this.days.getById(userId, dayId); // 404 if not the user's.
+    const marks: ExerciseLastMark[] = [];
+    for (const exercise of day.exercises) {
+      const match = exercise.catalogExerciseId ? { catalogExerciseId: exercise.catalogExerciseId } : { name: exercise.name };
+      const [entry] = toSessions(await this.progress.lastSessionSets(userId, match));
+      if (!entry) continue;
+      const { bestWeight: weight, bestReps: reps, date, routineName, dayName } = entry;
+      marks.push({ dayExerciseId: exercise.id, weight, reps, date, routineName, dayName });
+    }
+    return marks;
+  }
+
+  /** Effective sets and volume per muscle group: the week starting at `weekStart` vs. the one before. */
+  async weeklyVolume(userId: string, bounds: WeekBounds): Promise<WeeklyVolume> {
+    const range = weekRange(bounds, new Date());
+    return toWeeklyVolume(range, await this.progress.weeklyVolume(userId, range));
   }
 }

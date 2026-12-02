@@ -20,6 +20,15 @@ export function useDayHistoryQuery(dayId: string) {
   });
 }
 
+/** Last mark of each exercise (any routine). Part of ['progress']: refreshed after saving a workout. */
+export function useLastMarksQuery(dayId: string) {
+  return useQuery({
+    queryKey: ['progress', 'last-marks', dayId] as const,
+    queryFn: () => daysApi.lastMarks(dayId),
+    enabled: dayId !== '',
+  });
+}
+
 export const sessionKeys = {
   detail: (sessionId: string) => ['sessions', sessionId] as const,
 };

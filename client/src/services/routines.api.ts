@@ -14,4 +14,7 @@ export const routinesApi = {
     request('PUT', routinePath(id), input),
 
   remove: (id: string): Promise<void> => requestVoid('DELETE', routinePath(id)),
+
+  /** "<name> (Copia)" with every day, exercise and planned set (no history). */
+  duplicate: (id: string): Promise<RoutineDetail> => request('POST', `${routinePath(id)}/duplicate`),
 };

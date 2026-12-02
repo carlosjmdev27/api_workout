@@ -65,9 +65,11 @@ export function DaysSection({ routine }: { routine: RoutineDetail }): JSX.Elemen
             panelId={panelId}
             isFirst={selected.order === 1}
             isLast={selected.order === days.length}
+            canDuplicate={canAdd}
             moving={reorderMutation.isPending}
             onMove={handleMove}
             onDeleted={() => select(null)}
+            onDuplicated={select}
           />
         </>
       ) : (

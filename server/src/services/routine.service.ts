@@ -1,6 +1,7 @@
 import type { RoutineDetail, RoutineInput, RoutineSummary, RoutineUpdate } from '@gym/shared';
 import type { RoutineRepository } from '../repositories/routine.repository.js';
 import type { AccessGuard } from './access.guard.js';
+import { copyName } from './copy-name.js';
 import { routineNotFound } from './errors.js';
 
 /** Business logic for routines. Knows nothing about HTTP or SQL. Every call is scoped to a user. */
@@ -39,5 +40,13 @@ export class RoutineService {
     await this.access.assertRoutine(userId, id);
     const deleted = await this.routines.delete(id);
     if (!deleted) throw routineNotFound(id);
+  }
+
+  /** "<name> (Copia)" with every day, exercise and planned set; the history is not copied. */
+  async duplicate(userId: string, id: string): Promise<RoutineDetail> {
+    const source = await this.getById(userId, id);
+    const copy = await this.routines.duplicate(userId, id, copyName(source.name));
+    if (!copy) throw routineNotFound(id);
+    return copy;
   }
 }

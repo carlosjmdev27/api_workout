@@ -2,12 +2,14 @@ import compression from 'compression';
 import express, { type Express, type RequestHandler } from 'express';
 import type { AuthController } from './controllers/auth.controller.js';
 import type { CatalogController } from './controllers/catalog.controller.js';
+import type { ExportController } from './controllers/export.controller.js';
 import type { ProfileController } from './controllers/profile.controller.js';
 import type { ProgressController } from './controllers/progress.controller.js';
 import type { DayExerciseController } from './controllers/day-exercise.controller.js';
 import type { RoutineController } from './controllers/routine.controller.js';
 import type { SessionController } from './controllers/session.controller.js';
 import type { WorkoutDayController } from './controllers/workout-day.controller.js';
+import { requestContext } from './logging/request-context.js';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware.js';
 import { apiRateLimit } from './middlewares/rate-limit.middleware.js';
 import { securityMiddlewares } from './middlewares/security.middleware.js';
@@ -15,6 +17,7 @@ import { serveSpa } from './middlewares/spa.middleware.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createCatalogRouter } from './routes/catalog.routes.js';
 import { createDayExerciseRouter } from './routes/day-exercise.routes.js';
+import { createExportRouter } from './routes/export.routes.js';
 import { createHealthRouter } from './routes/health.routes.js';
 import { createProfileRouter } from './routes/profile.routes.js';
 import { createProgressRouter } from './routes/progress.routes.js';
@@ -31,6 +34,7 @@ export interface AppControllers {
   catalog: CatalogController;
   profile: ProfileController;
   progress: ProgressController;
+  exportData: ExportController;
 }
 
 export interface AppDependencies {
@@ -52,6 +56,7 @@ export function createApp(deps: AppDependencies): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  app.use(requestContext()); // First: every log line of the request carries its id.
   // Behind a proxy (nginx, Railway), req.ip must be the client's IP (X-Forwarded-For) for rate limiting.
   if (trustProxy > 0) app.set('trust proxy', trustProxy);
   app.use(securityMiddlewares(corsOrigin));
@@ -74,6 +79,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api', createSessionRouter(controllers.session));
   app.use('/api', createProfileRouter(controllers.profile));
   app.use('/api', createProgressRouter(controllers.progress));
+  app.use('/api', createExportRouter(controllers.exportData));
 
   // Web (production): static files + SPA fallback for every non-/api GET.
   if (publicDir) app.use(serveSpa(publicDir));

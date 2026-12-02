@@ -51,6 +51,17 @@ export function useUpdateRoutine(id: string) {
   });
 }
 
+export function useDuplicateRoutine() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => routinesApi.duplicate(id),
+    onSuccess: (routine) => {
+      queryClient.setQueryData(routineKeys.detail(routine.id), routine);
+      void queryClient.invalidateQueries({ queryKey: routineKeys.list });
+    },
+  });
+}
+
 export function useDeleteRoutine() {
   const queryClient = useQueryClient();
   return useMutation({
