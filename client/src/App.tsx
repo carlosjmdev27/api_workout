@@ -5,8 +5,10 @@ import { NotFound } from './components/NotFound';
 import { AuthProvider } from './features/auth/AuthProvider';
 import { ProtectedRoute, PublicOnlyRoute } from './features/auth/components/RouteGuards';
 import { UserMenu } from './features/auth/components/UserMenu';
+import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { RegisterPage } from './features/auth/pages/RegisterPage';
+import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage';
 import { LoadingState } from './components/StatusViews';
 import { SessionSummaryPage } from './features/history/pages/SessionSummaryPage';
 import { ProfilePage } from './features/profile/pages/ProfilePage';
@@ -41,7 +43,10 @@ function App(): JSX.Element {
           <Route element={<PublicOnlyRoute />}>
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
+            <Route path="forgot-password" element={<ForgotPasswordPage />} />
           </Route>
+          {/* No guard: the emailed link must work even on a device with an open session. */}
+          <Route path="reset-password" element={<ResetPasswordPage />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout banner={<ActiveWorkoutBanner />} actions={<HeaderActions />} />}>
               <Route index element={<RoutineListPage />} />

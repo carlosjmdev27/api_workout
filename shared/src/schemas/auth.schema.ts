@@ -63,8 +63,23 @@ export const passwordChangeSchema = z.strictObject({
   newPassword: passwordSchema,
 });
 
+/** Asks for a password reset link (always answered the same way). */
+export const forgotPasswordSchema = z.strictObject({
+  email: emailSchema,
+});
+
+/** 32 random bytes in hex, as emailed in the reset / confirmation links. */
+export const oneTimeTokenSchema = z.string().regex(/^[0-9a-f]{64}$/, 'Invalid token');
+
+export const resetPasswordSchema = z.strictObject({
+  token: oneTimeTokenSchema,
+  newPassword: passwordSchema,
+});
+
 export type RegisterInput = z.infer<typeof registerInputSchema>;
 export type LoginInput = z.infer<typeof loginInputSchema>;
 export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;
 export type IdentityUpdate = z.infer<typeof identityUpdateSchema>;
 export type PasswordChange = z.infer<typeof passwordChangeSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

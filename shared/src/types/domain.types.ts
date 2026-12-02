@@ -58,6 +58,22 @@ export interface AuthResponse {
   user: User;
 }
 
+/** Answer of a password change: a new session for this device (the others are closed). */
+export interface PasswordChangeResponse {
+  token: string;
+}
+
+/**
+ * Answer of an identity change. `reverificationRequired`: the email changed and must be
+ * confirmed again; every session (this one too) was closed.
+ */
+export interface IdentityUpdateResponse {
+  user: User;
+  reverificationRequired: boolean;
+  /** false = the confirmation email could not be sent (the user can ask again from the login). */
+  emailSent: boolean;
+}
+
 /** Entities as returned by the API (camelCase; the DB uses snake_case). */
 
 export interface Routine {

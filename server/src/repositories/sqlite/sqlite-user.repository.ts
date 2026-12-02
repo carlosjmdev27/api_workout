@@ -28,10 +28,11 @@ interface UserRow {
   body_weight: number | null;
   weight_unit: string;
   email_verified: number;
+  token_version: number;
 }
 
 const COLS = `id, email, username, password_hash, name, last_name, country, birth_date, height_cm,
-  created_at, body_weight, weight_unit, email_verified`;
+  created_at, body_weight, weight_unit, email_verified, token_version`;
 
 const toUser = (row: UserRow): User => ({
   id: row.id,
@@ -70,7 +71,9 @@ export class SqliteUserRepository implements UserRepository {
     updatePersonal: Statement<PersonalData & { id: string }>;
     updatePhysical: Statement<PhysicalData & { id: string }>;
     updateIdentity: Statement<IdentityData & { id: string }>;
-    updateHash: Statement<{ id: string; hash: string }>;
+    updateIdentityReverify: Statement<IdentityData & VerificationTicket & { id: string }>;
+    tokenVersion: Statement<[string], { token_version: number }>;
+    changePassword: Statement<{ id: string; hash: string }, { token_version: number }>;
     setVerification: Statement<VerificationTicket & { id: string }>;
     confirm: Statement<{ tokenHash: string; now: number }>;
     markVerified: Statement<[string]>;
@@ -98,8 +101,26 @@ export class SqliteUserRepository implements UserRepository {
       ),
       updatePhysical: db.prepare('UPDATE users SET height_cm = @heightCm, weight_unit = @weightUnit WHERE id = @id'),
       // UNIQUE indexes on email / username reject another account's value atomically.
-      updateIdentity: db.prepare('UPDATE users SET username = @username, email = @email WHERE id = @id'),
-      updateHash: db.prepare('UPDATE users SET password_hash = @hash WHERE id = @id'),
+      // A new email voids any pending reset link sent to the old one (SET reads the old row values).
+      updateIdentity: db.prepare(
+        `UPDATE users SET username = @username, email = @email,
+           reset_token_hash = CASE WHEN email = @email THEN reset_token_hash END,
+           reset_token_expires = CASE WHEN email = @email THEN reset_token_expires END
+         WHERE id = @id`,
+      ),
+      updateIdentityReverify: db.prepare(
+        `UPDATE users SET username = @username, email = @email, email_verified = 0,
+           verification_token = @tokenHash, verification_expires = @expiresAt, token_version = token_version + 1,
+           reset_token_hash = NULL, reset_token_expires = NULL
+         WHERE id = @id`,
+      ),
+      tokenVersion: db.prepare('SELECT token_version FROM users WHERE id = ?'),
+      // One statement = atomic: the new hash and the closed sessions go together.
+      changePassword: db.prepare(
+        `UPDATE users SET password_hash = @hash, token_version = token_version + 1,
+           reset_token_hash = NULL, reset_token_expires = NULL
+         WHERE id = @id RETURNING token_version`,
+      ),
       setVerification: db.prepare(
         'UPDATE users SET verification_token = @tokenHash, verification_expires = @expiresAt WHERE id = @id AND email_verified = 0',
       ),
@@ -115,12 +136,17 @@ export class SqliteUserRepository implements UserRepository {
 
   async findByIdentifier(identifier: string): Promise<UserWithHash | null> {
     const row = this.stmt.findByIdentifier.get({ identifier });
-    return row ? { ...toUser(row), passwordHash: row.password_hash, emailVerified: row.email_verified === 1 } : null;
+    if (!row) return null;
+    return { ...toUser(row), passwordHash: row.password_hash, emailVerified: row.email_verified === 1, tokenVersion: row.token_version };
   }
 
   async findById(id: string): Promise<User | null> {
     const row = this.stmt.findById.get(id);
     return row ? toUser(row) : null;
+  }
+
+  async findTokenVersion(id: string): Promise<number | null> {
+    return this.stmt.tokenVersion.get(id)?.token_version ?? null;
   }
 
   async updatePersonal(id: string, data: PersonalData): Promise<User | null> {
@@ -133,9 +159,12 @@ export class SqliteUserRepository implements UserRepository {
     return this.findById(id);
   }
 
-  async updateIdentity(id: string, data: IdentityData): Promise<UpdateIdentityResult> {
+  async updateIdentity(id: string, data: IdentityData, reverify: VerificationTicket | null): Promise<UpdateIdentityResult> {
     try {
-      if (this.stmt.updateIdentity.run({ id, ...data }).changes === 0) return { status: 'missing' };
+      const result = reverify
+        ? this.stmt.updateIdentityReverify.run({ id, ...data, ...reverify })
+        : this.stmt.updateIdentity.run({ id, ...data });
+      if (result.changes === 0) return { status: 'missing' };
     } catch (error) {
       const field = uniqueViolation(error);
       if (field) return { status: 'conflict', field };
@@ -149,8 +178,8 @@ export class SqliteUserRepository implements UserRepository {
     return this.stmt.findById.get(id)?.password_hash ?? null;
   }
 
-  async updatePasswordHash(id: string, passwordHash: string): Promise<boolean> {
-    return this.stmt.updateHash.run({ id, hash: passwordHash }).changes > 0;
+  async changePassword(id: string, passwordHash: string): Promise<number | null> {
+    return this.stmt.changePassword.get({ id, hash: passwordHash })?.token_version ?? null;
   }
 
   async setVerification(id: string, ticket: VerificationTicket): Promise<void> {

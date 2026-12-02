@@ -1,4 +1,14 @@
-import type { AuthResponse, IdentityUpdate, LoginInput, PasswordChange, RegisterInput, RegisterResponse, User } from '@gym/shared';
+import type {
+  AuthResponse,
+  IdentityUpdate,
+  IdentityUpdateResponse,
+  LoginInput,
+  PasswordChange,
+  PasswordChangeResponse,
+  RegisterInput,
+  RegisterResponse,
+  User,
+} from '@gym/shared';
 import { AppError, BadRequestError, ConflictError, ForbiddenError, UnauthorizedError } from '../errors/app-error.js';
 import type { UniqueField, UserRepository } from '../repositories/user.repository.js';
 import type { EmailDomainChecker } from './email-domain.service.js';
@@ -26,6 +36,10 @@ const invalidCredentials = (): UnauthorizedError =>
 
 export const sessionExpired = (): UnauthorizedError =>
   new UnauthorizedError('UNAUTHORIZED', 'Missing, invalid or expired session');
+
+/** The token is genuine but older than the last password / email change. */
+const sessionRevoked = (): UnauthorizedError =>
+  new UnauthorizedError('TOKEN_REVOKED', 'The session was closed for security reasons');
 
 const taken = (field: UniqueField): ConflictError =>
   field === 'username'
@@ -83,15 +97,21 @@ export class AuthService {
     }
     // Explicit allowlist: the hash and other private columns never leave this service.
     const { id, email, username, name, lastName, country, birthDate, heightCm, createdAt, bodyWeight, weightUnit } = found;
-    return this.issue({ id, email, username, name, lastName, country, birthDate, heightCm, createdAt, bodyWeight, weightUnit });
+    const user: User = { id, email, username, name, lastName, country, birthDate, heightCm, createdAt, bodyWeight, weightUnit };
+    return { token: this.deps.tokens.sign(user.id, found.tokenVersion), user };
   }
 
-  /** Resolves a bearer token to an existing user (a deleted user's token is useless). */
-  async authenticate(token: string): Promise<User> {
-    const userId = this.deps.tokens.verify(token);
-    const user = userId ? await this.deps.users.findById(userId) : null;
-    if (!user) throw sessionExpired();
-    return user;
+  /**
+   * Resolves a bearer token to the id of an existing user (a deleted user's token is
+   * useless). A token older than the user's last password / email change -> TOKEN_REVOKED.
+   */
+  async authenticate(token: string): Promise<string> {
+    const claims = this.deps.tokens.verify(token);
+    if (!claims) throw sessionExpired();
+    const version = await this.deps.users.findTokenVersion(claims.userId);
+    if (version === null) throw sessionExpired();
+    if (version !== claims.tokenVersion) throw sessionRevoked();
+    return claims.userId;
   }
 
   async me(userId: string): Promise<User> {
@@ -102,28 +122,36 @@ export class AuthService {
 
   /**
    * Login identity: username + email (normalized by the schema). A NEW email must have
-   * mail servers too; another account's email or username -> 409.
+   * mail servers too; another account's email or username -> 409. With verification
+   * required, a new email must be confirmed again: it is emailed a link and every session
+   * (this one too) is closed until then.
    */
-  async updateIdentity(userId: string, input: IdentityUpdate): Promise<User> {
+  async updateIdentity(userId: string, input: IdentityUpdate): Promise<IdentityUpdateResponse> {
     const current = await this.me(userId);
-    if (input.email !== current.email) await this.assertEmailCanReceiveMail(input.email);
-    const result = await this.deps.users.updateIdentity(userId, input);
+    const emailChanged = input.email !== current.email;
+    if (emailChanged) await this.assertEmailCanReceiveMail(input.email);
+    const pending = emailChanged && this.options.requireEmailVerification ? this.deps.verification.newTicket() : null;
+    const result = await this.deps.users.updateIdentity(userId, input, pending?.ticket ?? null);
     if (result.status === 'missing') throw sessionExpired();
     if (result.status === 'conflict') throw taken(result.field);
-    return result.user;
+    const emailSent = pending ? await this.deps.verification.send(result.user, pending.token) : false;
+    return { user: result.user, reverificationRequired: pending !== null, emailSent };
   }
 
   /**
-   * Requires the current password. Answers 400 (not 401) when it is wrong: a 401 means
+   * Requires the current password and closes the other sessions. Answers 400 (not 401) when it is wrong: a 401 means
    * "your session is invalid" and the client would log the user out.
    */
-  async changePassword(userId: string, input: PasswordChange): Promise<void> {
+  async changePassword(userId: string, input: PasswordChange): Promise<PasswordChangeResponse> {
     const hash = await this.deps.users.findPasswordHash(userId);
     if (hash === null) throw sessionExpired();
     if (!(await this.deps.passwords.matches(input.currentPassword, hash))) {
       throw new BadRequestError('INVALID_CURRENT_PASSWORD', 'The current password is incorrect');
     }
-    await this.deps.users.updatePasswordHash(userId, await this.deps.passwords.hash(input.newPassword));
+    // Closes every session; this device gets a new token so it stays logged in.
+    const version = await this.deps.users.changePassword(userId, await this.deps.passwords.hash(input.newPassword));
+    if (version === null) throw sessionExpired();
+    return { token: this.deps.tokens.sign(userId, version) };
   }
 
   /** Rejects invented / mistyped domains (no MX). A DNS outage is a 503, not the user's fault. */
@@ -135,9 +163,5 @@ export class AuthService {
     if (check === 'unavailable') {
       throw new AppError(503, 'EMAIL_CHECK_UNAVAILABLE', 'The email domain could not be checked, try again');
     }
-  }
-
-  private issue(user: User): AuthResponse {
-    return { token: this.deps.tokens.sign(user.id), user };
   }
 }

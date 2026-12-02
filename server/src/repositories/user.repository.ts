@@ -4,9 +4,11 @@ import type { IdentityUpdate, PersonalProfileUpdate, PhysicalProfileUpdate, User
 export interface UserWithHash extends User {
   passwordHash: string;
   emailVerified: boolean;
+  /** Goes into every JWT; bumping it closes every session of the user. */
+  tokenVersion: number;
 }
 
-/** Pending email confirmation: SHA-256 of the emailed token + expiry (epoch ms). */
+/** Pending one-time link (email confirmation / password reset): SHA-256 of the emailed token + expiry (epoch ms). */
 export interface VerificationTicket {
   tokenHash: string;
   expiresAt: number;
@@ -44,6 +46,8 @@ export interface UserRepository {
   /** By email OR username (both stored in lowercase; compared case-insensitively). */
   findByIdentifier(identifier: string): Promise<UserWithHash | null>;
   findById(id: string): Promise<User | null>;
+  /** Current session version (see UserWithHash.tokenVersion). null = the user does not exist. */
+  findTokenVersion(id: string): Promise<number | null>;
   /**
    * Creates the account atomically. If it is the first one, every row still without
    * owner (routines, sessions, custom exercises) is assigned to it in the same transaction.
@@ -54,10 +58,14 @@ export interface UserRepository {
   updatePersonal(id: string, data: PersonalData): Promise<User | null>;
   /** Height and preferred weight unit. null = the user does not exist. */
   updatePhysical(id: string, data: PhysicalData): Promise<User | null>;
-  /** Username + email, with UNIQUE checked atomically. */
-  updateIdentity(id: string, data: IdentityData): Promise<UpdateIdentityResult>;
+  /**
+   * Username + email, with UNIQUE checked atomically. With `reverify`, in the same statement:
+   * the email becomes unverified with this pending confirmation and every session is closed.
+   */
+  updateIdentity(id: string, data: IdentityData, reverify: VerificationTicket | null): Promise<UpdateIdentityResult>;
   findPasswordHash(id: string): Promise<string | null>;
-  updatePasswordHash(id: string, passwordHash: string): Promise<boolean>;
+  /** New hash + closes every session. Returns the new session version (null = no such user). */
+  changePassword(id: string, passwordHash: string): Promise<number | null>;
   /** Replaces the pending confirmation of an unverified account (resend). */
   setVerification(id: string, ticket: VerificationTicket): Promise<void>;
   /** Marks the email as verified if the token hash matches and has not expired. One use only. */

@@ -84,6 +84,11 @@ export function appUrlOf(env: Env): string {
   return env.APP_URL ?? `http://localhost:${env.PORT}`;
 }
 
+/** Where the web pages live (links to /reset-password): the Vite / nginx origin, or the app itself. */
+export function webUrlOf(env: Env): string {
+  return env.CORS_ORIGIN ?? appUrlOf(env);
+}
+
 function loadEnv(): Env {
   const parsed = envSchema.safeParse(process.env);
 

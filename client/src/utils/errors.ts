@@ -28,8 +28,10 @@ const MESSAGES: Record<string, string> = {
   EMAIL_NOT_VERIFIED: 'Confirma tu correo antes de entrar: revisa tu bandeja de entrada (y la carpeta de spam).',
   INVALID_CURRENT_PASSWORD: 'La contraseña actual es incorrecta.',
   REGISTRATION_CLOSED: 'El registro de cuentas nuevas está cerrado.',
-  TOO_MANY_REQUESTS: 'Demasiados intentos. Espera 15 minutos y vuelve a probar.',
+  TOO_MANY_REQUESTS: 'Demasiados intentos. Espera unos minutos y vuelve a probar.',
   UNAUTHORIZED: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+  TOKEN_REVOKED: 'Tu sesión ha caducado o se ha cerrado por seguridad. Vuelve a iniciar sesión.',
+  INVALID_OR_EXPIRED_RESET_TOKEN: 'El enlace para restablecer la contraseña no es válido, ha caducado o ya se usó. Pide uno nuevo.',
   INTERNAL_ERROR: 'Error inesperado del servidor. Inténtalo de nuevo más tarde.',
 };
 

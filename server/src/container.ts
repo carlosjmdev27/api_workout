@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Express } from 'express';
 import { createApp } from './app.js';
-import { appUrlOf, type Env } from './config/env.js';
+import { appUrlOf, webUrlOf, type Env } from './config/env.js';
 import { SERVER_ROOT } from './config/paths.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { CatalogController } from './controllers/catalog.controller.js';
@@ -15,6 +15,7 @@ import { authenticate } from './middlewares/auth.middleware.js';
 import { openDatabase } from './repositories/sqlite/connection.js';
 import { SqliteCatalogRepository } from './repositories/sqlite/sqlite-catalog.repository.js';
 import { SqliteDayExerciseRepository } from './repositories/sqlite/sqlite-day-exercise.repository.js';
+import { SqlitePasswordResetRepository } from './repositories/sqlite/sqlite-password-reset.repository.js';
 import { SqliteOwnershipRepository } from './repositories/sqlite/sqlite-ownership.repository.js';
 import { SqliteRoutineRepository } from './repositories/sqlite/sqlite-routine.repository.js';
 import { SqliteSessionRepository } from './repositories/sqlite/sqlite-session.repository.js';
@@ -28,6 +29,7 @@ import { DayExerciseService } from './services/day-exercise.service.js';
 import { DnsEmailDomainChecker } from './services/email-domain.service.js';
 import { BrevoEmailSender, ConsoleEmailSender, type EmailSender } from './services/email.service.js';
 import { EmailVerificationService } from './services/verification.service.js';
+import { PasswordResetService } from './services/password-reset.service.js';
 import { PasswordService } from './services/password.service.js';
 import { ProfileService } from './services/profile.service.js';
 import { RoutineService } from './services/routine.service.js';
@@ -68,9 +70,12 @@ export function buildContainer(env: Env): Container {
 
   const access = new AccessGuard(new SqliteOwnershipRepository(db));
   const users = new SqliteUserRepository(db);
-  const verification = new EmailVerificationService(users, emailSenderFor(env), appUrlOf(env));
+  const sender = emailSenderFor(env);
+  const passwords = new PasswordService();
+  const verification = new EmailVerificationService(users, sender, appUrlOf(env));
+  const resets = new PasswordResetService({ users, resets: new SqlitePasswordResetRepository(db), passwords, sender, webUrl: webUrlOf(env) });
   const authService = new AuthService(
-    { users, passwords: new PasswordService(), tokens: new TokenService(env.JWT_SECRET), verification, emailDomains: new DnsEmailDomainChecker() },
+    { users, passwords, tokens: new TokenService(env.JWT_SECRET), verification, emailDomains: new DnsEmailDomainChecker() },
     { allowRegistration: env.ALLOW_REGISTRATION, requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION },
   );
   const profileService = new ProfileService(users, new SqliteWeightLogRepository(db));
@@ -88,7 +93,7 @@ export function buildContainer(env: Env): Container {
     requireAuth: authenticate(authService),
     controllers: {
       // Same origin in production (CORS_ORIGIN unset) -> relative redirect after confirming.
-      auth: new AuthController(authService, verification, env.CORS_ORIGIN ?? ''),
+      auth: new AuthController(authService, verification, resets, env.CORS_ORIGIN ?? ''),
       routine: new RoutineController(routineService),
       workoutDay: new WorkoutDayController(dayService),
       dayExercise: new DayExerciseController(exerciseService),

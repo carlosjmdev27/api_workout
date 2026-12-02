@@ -1,12 +1,7 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { LIMITS } from '@gym/shared';
+import { LIMITS, oneTimeTokenSchema } from '@gym/shared';
 import type { UserRepository, VerificationTicket } from '../repositories/user.repository.js';
 import type { EmailSender } from './email.service.js';
-
-const TOKEN_FORMAT = /^[0-9a-f]{64}$/;
-const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
-const escapeHtml = (value: string): string =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+import { escapeHtml, newOneTimeToken, sha256 } from './one-time-token.js';
 
 /**
  * Email confirmation: 32 random bytes (hex) go in the link; only their SHA-256 is stored,
@@ -26,9 +21,7 @@ export class EmailVerificationService {
 
   /** A fresh token (for the email) and what the database keeps of it. */
   newTicket(): { token: string; ticket: VerificationTicket } {
-    const token = randomBytes(32).toString('hex');
-    const expiresAt = Date.now() + LIMITS.VERIFICATION_TTL_HOURS * 3600 * 1000;
-    return { token, ticket: { tokenHash: sha256(token), expiresAt } };
+    return newOneTimeToken(LIMITS.VERIFICATION_TTL_HOURS * 3600 * 1000);
   }
 
   /** Sends the confirmation email. Never throws: false = could not be sent (logged). */
@@ -54,7 +47,7 @@ export class EmailVerificationService {
 
   /** Confirms the account owning this token, if valid and not expired. */
   async confirm(token: string): Promise<boolean> {
-    if (!TOKEN_FORMAT.test(token)) return false;
+    if (!oneTimeTokenSchema.safeParse(token).success) return false;
     return this.users.confirmEmail(sha256(token), Date.now());
   }
 

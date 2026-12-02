@@ -32,7 +32,7 @@ export function IdentityCard(): JSX.Element {
     if (!result.ok) return setErrors(result.errors);
     setErrors({});
     // Shows the normalized values (lowercase username / email) once saved.
-    mutation.mutate(result.data, { onSuccess: (saved) => setValues(toValues(saved)) });
+    mutation.mutate(result.data, { onSuccess: (saved) => setValues(toValues(saved.user)) });
   };
 
   return (
@@ -65,6 +65,7 @@ export function IdentityCard(): JSX.Element {
             autoComplete="email"
             required
             maxLength={LIMITS.EMAIL_MAX}
+            hint="Si lo cambias, puede que tengas que confirmarlo de nuevo: se cerrará tu sesión hasta entonces."
             value={values.email}
             error={errors.email}
             onChange={(e) => edit('email', e.target.value)}

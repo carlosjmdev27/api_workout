@@ -42,4 +42,6 @@ export const LIMITS = {
   USERNAME_MAX: 20,
   /** Email confirmation links stay valid for 24 h. */
   VERIFICATION_TTL_HOURS: 24,
+  /** Password reset links stay valid for 1 h. */
+  PASSWORD_RESET_TTL_MINUTES: 60,
 } as const;

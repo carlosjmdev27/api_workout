@@ -11,8 +11,7 @@ export function authenticate(auth: AuthService): RequestHandler {
   return async (req, _res, next) => {
     const match = BEARER.exec(req.headers.authorization ?? '');
     if (!match?.[1]) throw sessionExpired();
-    const user = await auth.authenticate(match[1]);
-    req.user = { id: user.id };
+    req.user = { id: await auth.authenticate(match[1]) };
     next();
   };
 }
