@@ -7,7 +7,7 @@ import {
 } from '@gym/shared';
 import { BusinessRuleError } from '../errors/app-error.js';
 import type { SessionRepository } from '../repositories/session.repository.js';
-import type { NewLoggedSetRecord } from '../types/session.types.js';
+import type { NewExerciseNoteRecord, NewLoggedSetRecord } from '../types/session.types.js';
 import type { AccessGuard } from './access.guard.js';
 import { sessionNotFound } from './errors.js';
 import type { WorkoutDayService } from './workout-day.service.js';
@@ -31,6 +31,8 @@ export class SessionService {
     const day = await this.days.getById(userId, input.workoutDayId); // Also checks ownership.
     const durationSeconds = this.computeDuration(input.startedAt, input.completedAt);
     const exercisesById = new Map(day.exercises.map((exercise) => [exercise.id, exercise]));
+    const sets = input.sets.map((set) => this.toRecord(set, exercisesById));
+    const loggedIds = new Set(sets.map((set) => set.dayExerciseId));
 
     return this.sessions.create({
       userId,
@@ -39,7 +41,8 @@ export class SessionService {
       completedAt: input.completedAt,
       durationSeconds,
       notes: input.notes ?? null,
-      sets: input.sets.map((set) => this.toRecord(set, exercisesById)),
+      sets,
+      exerciseNotes: (input.exerciseNotes ?? []).map((note) => this.toNoteRecord(note, exercisesById, loggedIds)),
     });
   }
 
@@ -73,6 +76,22 @@ export class SessionService {
       );
     }
     return seconds;
+  }
+
+  /** A note must belong to an exercise with sets in this session (otherwise the history could not show it). */
+  private toNoteRecord(
+    note: NonNullable<SessionInput['exerciseNotes']>[number],
+    exercisesById: ReadonlyMap<string, DayExercise>,
+    loggedIds: ReadonlySet<string>,
+  ): NewExerciseNoteRecord {
+    const exercise = exercisesById.get(note.dayExerciseId);
+    if (!exercise || !loggedIds.has(exercise.id)) {
+      throw new BusinessRuleError(
+        'INVALID_SESSION_EXERCISE_NOTE',
+        `Exercise ${note.dayExerciseId} has no sets in this session`,
+      );
+    }
+    return { dayExerciseId: exercise.id, exerciseName: exercise.name, exerciseOrder: exercise.order, notes: note.notes };
   }
 
   /** Each logged set must belong to an exercise of this day; snapshots its name/order. */

@@ -3,6 +3,7 @@ import { addEmailVerification } from './migration-v7.js';
 import { addProfileAndWeightLogs } from './migration-v8.js';
 import { addSessionVersionAndPasswordReset } from './migration-v9.js';
 import { migrateToKilogramsAndDailyWeighIns } from './migration-v10.js';
+import { addSessionExerciseNotes } from './migration-v11.js';
 import { columnNames } from './schema-info.js';
 
 // Frozen copy of SET_TYPES as of v2: an applied migration must never change.
@@ -200,6 +201,7 @@ const MIGRATIONS: readonly Migration[] = [
   { run: addProfileAndWeightLogs },
   { run: addSessionVersionAndPasswordReset },
   { run: migrateToKilogramsAndDailyWeighIns },
+  { run: addSessionExerciseNotes },
 ];
 
 function getSchemaVersion(db: Database): number {

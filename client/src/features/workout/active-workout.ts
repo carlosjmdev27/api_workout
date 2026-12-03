@@ -23,6 +23,8 @@ const draftSchema = z.object({
   entries: z.record(z.string(), entrySchema),
   /** Extra sets added on the fly, per exercise id. */
   extras: z.record(z.string(), z.number().int().min(0)),
+  /** Note of the day per exercise id (drafts saved before Fase 23 have none). */
+  exerciseNotes: z.record(z.string(), z.string()).default({}),
 });
 
 export type ActiveWorkout = z.infer<typeof draftSchema>;

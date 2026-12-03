@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react';
+import { useMemo, useState, type JSX } from 'react';
 import { Flag, Play, Trash2 } from 'lucide-react';
 import { LIMITS, type ExerciseLastMark, type WorkoutDayDetail, type WorkoutSession } from '@gym/shared';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -25,7 +25,7 @@ interface ActiveWorkoutProps {
 }
 
 function ActiveWorkout({ day, lastSession, lastMarks }: ActiveWorkoutProps): JSX.Element {
-  const session = useWorkoutSession(day, lastSession);
+  const session = useWorkoutSession(day, lastSession, lastMarks);
   const createMutation = useCreateSession(day.id);
   const [dialog, setDialog] = useState<'cancel' | 'pending' | null>(null);
   const navigate = useNavigate();
@@ -55,7 +55,8 @@ function ActiveWorkout({ day, lastSession, lastMarks }: ActiveWorkoutProps): JSX
 
       <p className="mb-4 text-sm text-muted-foreground">
         {session.resumed ? 'Entrenamiento reanudado: el cronómetro sigue desde que empezaste. ' : ''}
-        {lastSession ? 'La columna «Anterior» muestra lo que hiciste la última vez.' : 'Primera sesión de esta tabla.'}
+        {lastSession ? 'La columna «Anterior» muestra lo que hiciste la última vez. ' : 'Primera sesión de esta tabla. '}
+        Las reps en gris son una sugerencia: marca ✓ con el campo vacío para usarlas.
       </p>
 
       <ol className="space-y-3">
@@ -102,7 +103,7 @@ export function WorkoutPage(): JSX.Element {
   const active = useActiveWorkout();
   // Optional extra: the workout never waits for it nor fails because of it.
   const marks = useLastMarksQuery(dayId);
-  const lastMarks = new Map((marks.data ?? []).map((mark) => [mark.dayExerciseId, mark]));
+  const lastMarks = useMemo(() => new Map((marks.data ?? []).map((mark) => [mark.dayExerciseId, mark])), [marks.data]);
   useDocumentTitle(day.data ? `Entrenando: ${day.data.name}` : 'Entrenamiento');
 
   if (day.isPending || history.isPending) return <LoadingState label="Preparando el entrenamiento…" />;

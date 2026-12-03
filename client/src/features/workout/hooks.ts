@@ -41,6 +41,15 @@ export function useSessionQuery(sessionId: string) {
   });
 }
 
+/** Part of ['progress']: refreshed when a workout is saved or deleted. */
+export function useSessionRecordsQuery(sessionId: string) {
+  return useQuery({
+    queryKey: ['progress', 'session-records', sessionId] as const,
+    queryFn: () => sessionsApi.records(sessionId),
+    enabled: sessionId !== '',
+  });
+}
+
 export function useCreateSession(dayId: string) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -1,78 +1,35 @@
-import { useRef, type JSX, type RefObject } from 'react';
+import { useRef, type JSX } from 'react';
 import { Check } from 'lucide-react';
+import { LIMITS, WEIGHT_UNIT } from '@gym/shared';
 import type { FieldErrors } from '../../../utils/validation';
 import { formatNumber, formatRepRange } from '../../../utils/format';
-import { WEIGHT_UNIT } from '@gym/shared';
 import { SetTypeBadge } from '../../exercises/components/SetTypeBadge';
-import { SET_TYPE_LABELS } from '../../exercises/set-type-styles';
-import type { RowEntry } from '../active-workout';
-import type { WorkoutRow } from '../workout-model';
-
-/** "100 × 7": what was done last time for this set (details in the tooltip). */
-function PreviousCell({ row }: { row: WorkoutRow }): JSX.Element {
-  const previous = row.previous;
-  if (!previous) return <span className="text-muted-foreground/70">—</span>;
-  const weight = previous.actualWeight === null ? '—' : formatNumber(previous.actualWeight);
-  const notes = [
-    previous.setType !== row.setType ? SET_TYPE_LABELS[previous.setType] : '',
-    previous.completed ? '' : 'no completada',
-  ].filter(Boolean).join(', ');
-  return (
-    <span title={notes || undefined} className={previous.completed ? 'text-muted-foreground' : 'italic text-muted-foreground/70'}>
-      {weight} × {previous.actualReps ?? '—'}
-      {notes && <span className="sr-only"> ({notes})</span>}
-    </span>
-  );
-}
-
-interface InputProps {
-  label: string;
-  value: string;
-  placeholder: string;
-  error?: string | undefined;
-  /** Tooltip with the target ("Objetivo: 6–8"). */
-  hint: string;
-  decimal?: boolean;
-  inputRef?: RefObject<HTMLInputElement | null>;
-  onChange: (value: string) => void;
-}
-
-/** 32px-high input; its visible label is the column header, so it carries an aria-label. */
-function CellInput({ label, value, placeholder, error, hint, decimal, inputRef, onChange }: InputProps): JSX.Element {
-  return (
-    <input
-      ref={inputRef}
-      aria-label={label}
-      value={value}
-      placeholder={placeholder}
-      inputMode={decimal ? 'decimal' : 'numeric'}
-      aria-invalid={error ? true : undefined}
-      title={error ?? hint}
-      onChange={(event) => onChange(event.target.value)}
-      className={`h-8 w-full rounded-md border bg-card px-1 text-center text-base tabular-nums placeholder:text-muted-foreground/70 focus:outline-2 ${
-        error ? 'border-destructive focus:outline-destructive' : 'border-input focus:outline-ring'
-      }`}
-    />
-  );
-}
+import type { RowView, WorkoutRow } from '../workout-model';
+import { stepWeight } from '../workout-suggestions';
+import { CellInput, PreviousCell, StepButton } from './SetRowCells';
 
 interface WorkoutSetRowProps {
   row: WorkoutRow;
   exerciseName: string;
-  entry: RowEntry;
+  view: RowView;
   errors: FieldErrors | undefined;
   onValue: (field: 'weight' | 'reps', value: string) => void;
+  onStep: (direction: 1 | -1) => void;
   onToggle: () => boolean;
 }
 
-/** One set as a dense table row: Serie | Tipo | Anterior | Peso | Reps | ✓ (+ error line). */
-export function WorkoutSetRow({ row, exerciseName, entry, errors, onValue, onToggle }: WorkoutSetRowProps): JSX.Element {
+const STEP = formatNumber(LIMITS.WEIGHT_STEP);
+
+/** One set as a dense table row: Serie (nº + tipo) | Anterior | − Peso + | Reps | ✓ (+ error line). */
+export function WorkoutSetRow({ row, exerciseName, view, errors, onValue, onStep, onToggle }: WorkoutSetRowProps): JSX.Element {
   const repsRef = useRef<HTMLInputElement>(null);
+  const { entry, suggestedReps } = view;
   const unit = WEIGHT_UNIT;
   const range = formatRepRange(row.targetRepMin, row.targetRepMax);
   const of = `de la serie ${row.setNumber} de ${exerciseName}`;
   const errorText = errors?.actualReps ?? errors?.actualWeight;
   const weightHint = row.targetWeight === null ? 'Sin peso objetivo' : `Objetivo: ${formatNumber(row.targetWeight)} ${unit}`;
+  const repsHint = `Objetivo: ${range} reps${suggestedReps ? ` · sugeridas ${suggestedReps} (se usan al marcarla vacía)` : ''}`;
 
   const handleToggle = (): void => {
     if (!onToggle()) repsRef.current?.focus(); // Reps missing: take the user straight there.
@@ -81,20 +38,32 @@ export function WorkoutSetRow({ row, exerciseName, entry, errors, onValue, onTog
   return (
     <>
       <tr className={`transition-colors ${entry.completed ? 'bg-primary/10' : ''}`}>
-        <td className="py-1 pl-1 font-semibold tabular-nums">
-          {row.isExtra ? (
-            <span className="text-primary" title="Serie extra">{row.setNumber}<span className="sr-only"> (extra)</span></span>
-          ) : (
-            <span className="text-foreground/90">{row.setNumber}</span>
-          )}
+        <td className="py-1 pl-1">
+          <div className="flex flex-col items-start gap-0.5 leading-none">
+            <span className={`font-semibold tabular-nums ${row.isExtra ? 'text-primary' : 'text-foreground/90'}`} title={row.isExtra ? 'Serie extra' : undefined}>
+              {row.setNumber}{row.isExtra && <span className="sr-only"> (extra)</span>}
+            </span>
+            <SetTypeBadge type={row.setType} compact />
+          </div>
         </td>
-        <td className="py-1"><SetTypeBadge type={row.setType} compact /></td>
         <td className="truncate py-1 text-xs tabular-nums"><PreviousCell row={row} /></td>
         <td className="py-1 pr-1">
-          <CellInput label={`Peso ${of} (${unit})`} decimal value={entry.weight} placeholder="—" error={errors?.actualWeight} hint={weightHint} onChange={(v) => onValue('weight', v)} />
+          <div className="flex items-center">
+            <StepButton direction={-1} label={`Restar ${STEP} ${unit} al peso ${of}`} disabled={stepWeight(entry.weight, -1) === null} onStep={onStep} />
+            <CellInput label={`Peso ${of} (${unit})`} decimal value={entry.weight} placeholder="—" error={errors?.actualWeight} hint={weightHint} onChange={(v) => onValue('weight', v)} />
+            <StepButton direction={1} label={`Sumar ${STEP} ${unit} al peso ${of}`} disabled={stepWeight(entry.weight, 1) === null} onStep={onStep} />
+          </div>
         </td>
         <td className="py-1 pr-1">
-          <CellInput label={`Reps ${of} (objetivo ${range})`} value={entry.reps} placeholder={range} error={errors?.actualReps} hint={`Objetivo: ${range} reps`} inputRef={repsRef} onChange={(v) => onValue('reps', v)} />
+          <CellInput
+            label={`Reps ${of} (objetivo ${range}${suggestedReps ? `, sugeridas ${suggestedReps}` : ''})`}
+            value={entry.reps}
+            placeholder={suggestedReps || range}
+            error={errors?.actualReps}
+            hint={repsHint}
+            inputRef={repsRef}
+            onChange={(v) => onValue('reps', v)}
+          />
         </td>
         <td className="py-1 pr-1">
           <button
@@ -113,7 +82,7 @@ export function WorkoutSetRow({ row, exerciseName, entry, errors, onValue, onTog
       </tr>
       {errorText && (
         <tr>
-          <td colSpan={6} role="alert" className="pb-1 pl-1 text-xs text-destructive">Serie {row.setNumber}: {errorText}</td>
+          <td colSpan={5} role="alert" className="pb-1 pl-1 text-xs text-destructive">Serie {row.setNumber}: {errorText}</td>
         </tr>
       )}
     </>

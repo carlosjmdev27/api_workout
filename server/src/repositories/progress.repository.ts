@@ -10,6 +10,16 @@ export interface ExerciseSetRecord {
   reps: number;
 }
 
+/** A completed set of a catalog exercise done in a session, or in an earlier one (record check). */
+export interface RecordCandidateSet {
+  catalogExerciseId: string;
+  /** Name saved with the set. */
+  exerciseName: string;
+  sessionId: string;
+  weight: number | null;
+  reps: number;
+}
+
 /** How a routine exercise is found in the history: its catalog link, or else its name. */
 export type ExerciseMatch = { catalogExerciseId: string } | { name: string };
 
@@ -34,6 +44,11 @@ export interface ProgressRepository {
   setsOf(userId: string, catalogExerciseId: string): Promise<ExerciseSetRecord[]>;
   /** Completed sets of the exercise in the latest session that has any (empty if never done). */
   lastSessionSets(userId: string, match: ExerciseMatch): Promise<ExerciseSetRecord[]>;
+  /**
+   * Completed sets of the catalog exercises done in `sessionId`: those of that session plus those
+   * of the user's sessions completed before it (any routine).
+   */
+  recordCandidates(userId: string, sessionId: string): Promise<RecordCandidateSet[]>;
   /**
    * Effective sets (no warm-ups, reps > 0) and volume per muscle group of the sessions completed
    * in [previousStart, end): 'previous' before currentStart, 'current' from it. ISO instants.

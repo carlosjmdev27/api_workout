@@ -8,8 +8,14 @@ import type { BestSet } from '../stats';
 const setText = (set: BestSet | null, unit: string): string =>
   set ? `${set.weight === null ? 'sin peso' : formatWeight(set.weight, unit)} × ${set.reps}` : '—';
 
+interface ExerciseComparisonTableProps {
+  rows: ExerciseComparison[];
+  /** Names of the exercises with a personal record beaten today (any routine). */
+  recordNames: ReadonlySet<string>;
+}
+
 /** Best set of each exercise today vs the previous session: real weight and reps only. */
-export function ExerciseComparisonTable({ rows }: { rows: ExerciseComparison[] }): JSX.Element {
+export function ExerciseComparisonTable({ rows, recordNames }: ExerciseComparisonTableProps): JSX.Element {
   const unit = WEIGHT_UNIT;
   return (
     <div className="overflow-x-auto rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -29,7 +35,7 @@ export function ExerciseComparisonTable({ rows }: { rows: ExerciseComparison[] }
             <tr key={row.key}>
               <th scope="row" className="py-2 pr-2 text-left font-medium text-foreground">
                 {row.name}
-                {row.isRecord && (
+                {recordNames.has(row.name) && (
                   <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/30">
                     <Trophy className="h-3 w-3" aria-hidden="true" />
                     Récord

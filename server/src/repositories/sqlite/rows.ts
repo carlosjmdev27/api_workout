@@ -5,6 +5,7 @@ import type {
   PlannedSet,
   Routine,
   RoutineSummary,
+  SessionExerciseNote,
   WorkoutDay,
   WorkoutSession,
 } from '@gym/shared';
@@ -64,6 +65,13 @@ export interface LoggedSetRow {
   actual_weight: number | null;
   actual_reps: number | null;
   completed: number;
+}
+export interface SessionNoteRow {
+  session_id: string;
+  day_exercise_id: string | null;
+  exercise_name: string;
+  exercise_position: number;
+  notes: string;
 }
 
 // ---- Row -> domain ----
@@ -130,7 +138,16 @@ export function toLoggedSet(row: LoggedSetRow): LoggedSet {
   };
 }
 
-export function toSession(row: SessionRow, sets: LoggedSet[]): WorkoutSession {
+export function toSessionNote(row: SessionNoteRow): SessionExerciseNote {
+  return {
+    dayExerciseId: row.day_exercise_id,
+    exerciseName: row.exercise_name,
+    exerciseOrder: row.exercise_position,
+    notes: row.notes,
+  };
+}
+
+export function toSession(row: SessionRow, sets: LoggedSet[], exerciseNotes: SessionExerciseNote[]): WorkoutSession {
   return {
     id: row.id,
     workoutDayId: row.workout_day_id,
@@ -139,6 +156,7 @@ export function toSession(row: SessionRow, sets: LoggedSet[]): WorkoutSession {
     durationSeconds: row.duration_seconds,
     notes: row.notes,
     sets,
+    exerciseNotes,
   };
 }
 

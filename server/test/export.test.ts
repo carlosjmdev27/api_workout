@@ -52,9 +52,9 @@ test('CSV of sets: header, values and formula injection neutralised', async () =
   assert.equal(result.status, 200);
   assert.match(result.headers.get('content-type') ?? '', /^text\/csv/);
   const [header, row, ...rest] = result.text.replace(String.fromCharCode(0xfeff), '').trimEnd().split('\r\n');
-  assert.equal(header, 'fecha,rutina,tabla,ejercicio,serie,tipo,peso_kg,repeticiones');
+  assert.equal(header, 'fecha,rutina,tabla,ejercicio,serie,tipo,peso_kg,repeticiones,nota_ejercicio');
   assert.equal(rest.length, 0);
-  assert.match(row ?? '', /,Rutina exportable,Día 1,"'=HYPERLINK\(""http:\/\/evil""\)",1,normal,50\.5,5$/);
+  assert.match(row ?? '', /,Rutina exportable,Día 1,"'=HYPERLINK\(""http:\/\/evil""\)",1,normal,50\.5,5,$/);
 });
 
 test('CSV of weigh-ins', async () => {

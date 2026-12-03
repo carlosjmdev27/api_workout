@@ -1,6 +1,6 @@
 import type { Database, Statement } from 'better-sqlite3';
 import { normalizeSearch, type TrainedExercise } from '@gym/shared';
-import type { ExerciseMatch, ExerciseSetRecord, ProgressRepository, WeeklyVolumeRow } from '../progress.repository.js';
+import type { ExerciseMatch, ExerciseSetRecord, ProgressRepository, RecordCandidateSet, WeeklyVolumeRow } from '../progress.repository.js';
 import { toCatalogExercise, type CatalogRow } from './sqlite-catalog.repository.js';
 
 interface TrainedRow extends CatalogRow {
@@ -13,6 +13,14 @@ interface SetRow {
   completed_at: string;
   routine_name: string;
   day_name: string;
+  actual_weight: number | null;
+  actual_reps: number;
+}
+
+interface CandidateRow {
+  catalog_exercise_id: string;
+  exercise_name: string;
+  session_id: string;
   actual_weight: number | null;
   actual_reps: number;
 }
@@ -56,6 +64,7 @@ export class SqliteProgressRepository implements ProgressRepository {
     lastByCatalog: Statement<{ userId: string; key: string }, SetRow>;
     lastByName: Statement<{ userId: string; key: string }, SetRow>;
     week: Statement<Range, WeekRow>;
+    candidates: Statement<{ userId: string; sessionId: string }, CandidateRow>;
   };
 
   constructor(db: Database) {
@@ -79,6 +88,14 @@ export class SqliteProgressRepository implements ProgressRepository {
         ORDER BY ws.completed_at, ls.session_id, ls.set_number`),
       lastByCatalog: db.prepare(lastSessionSql('ls.catalog_exercise_id = @key')),
       lastByName: db.prepare(lastSessionSql('normalize_name(ls.exercise_name) = @key')),
+      candidates: db.prepare(`
+        SELECT ls.catalog_exercise_id, ls.exercise_name, ls.session_id, ls.actual_weight, ls.actual_reps
+        ${DONE_SETS_JOIN}
+        WHERE ${DONE_SETS_WHERE}
+          AND ls.catalog_exercise_id IN (
+            SELECT catalog_exercise_id FROM logged_sets WHERE session_id = @sessionId AND catalog_exercise_id IS NOT NULL)
+          AND (ls.session_id = @sessionId
+               OR ws.completed_at < (SELECT completed_at FROM workout_sessions WHERE id = @sessionId))`),
       // Effective sets only: completed, reps > 0 and not a warm-up.
       week: db.prepare(`
         SELECT c.muscle_group,
@@ -111,6 +128,16 @@ export class SqliteProgressRepository implements ProgressRepository {
         ? this.stmt.lastByCatalog.all({ userId, key: match.catalogExerciseId })
         : this.stmt.lastByName.all({ userId, key: normalizeSearch(match.name) });
     return rows.map(toSetRecord);
+  }
+
+  async recordCandidates(userId: string, sessionId: string): Promise<RecordCandidateSet[]> {
+    return this.stmt.candidates.all({ userId, sessionId }).map((row) => ({
+      catalogExerciseId: row.catalog_exercise_id,
+      exerciseName: row.exercise_name,
+      sessionId: row.session_id,
+      weight: row.actual_weight,
+      reps: row.actual_reps,
+    }));
   }
 
   async weeklyVolume(userId: string, range: { previousStart: string; currentStart: string; end: string }): Promise<WeeklyVolumeRow[]> {

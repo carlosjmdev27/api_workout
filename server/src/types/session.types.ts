@@ -15,6 +15,14 @@ export interface NewLoggedSetRecord {
   actualReps: number;
 }
 
+/** Note of one exercise of the session, with the same name/order snapshot as its sets. */
+export interface NewExerciseNoteRecord {
+  dayExerciseId: string;
+  exerciseName: string;
+  exerciseOrder: number;
+  notes: string;
+}
+
 export interface NewSessionRecord {
   /** Owner (taken from the token, never from the request body). */
   userId: string;
@@ -24,4 +32,5 @@ export interface NewSessionRecord {
   durationSeconds: number;
   notes: string | null;
   sets: NewLoggedSetRecord[];
+  exerciseNotes: NewExerciseNoteRecord[];
 }

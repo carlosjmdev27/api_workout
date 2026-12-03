@@ -43,7 +43,7 @@ export function SessionCard({ session, onDelete }: SessionCardProps): JSX.Elemen
           </div>
         </summary>
         <div className="space-y-3 border-t border-border/60 px-4 pb-4 pt-3">
-          <SessionSetsList sets={session.sets} />
+          <SessionSetsList sets={session.sets} notes={session.exerciseNotes} />
           {session.notes && <p className="whitespace-pre-line rounded-lg bg-muted/50 p-2 text-sm text-muted-foreground">{session.notes}</p>}
           <div className="flex items-center justify-between">
             <LinkButton to={`/sessions/${session.id}`} variant="secondary" size="sm" icon={FileBarChart}>Ver resumen</LinkButton>

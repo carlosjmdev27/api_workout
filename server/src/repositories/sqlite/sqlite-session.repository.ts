@@ -3,11 +3,12 @@ import type { Database, Statement } from 'better-sqlite3';
 import type { WorkoutSession, WorkoutSessionDetail } from '@gym/shared';
 import type { NewSessionRecord } from '../../types/session.types.js';
 import type { SessionRepository } from '../session.repository.js';
-import { groupBy, toLoggedSet, toSession, type LoggedSetRow, type SessionRow } from './rows.js';
+import { groupBy, toLoggedSet, toSession, toSessionNote, type LoggedSetRow, type SessionNoteRow, type SessionRow } from './rows.js';
 
 const SESSION_COLS = 'id, workout_day_id, started_at, completed_at, duration_seconds, notes';
 const LOGGED_COLS = `id, session_id, day_exercise_id, exercise_name, exercise_position,
   set_number, set_type, actual_weight, actual_reps, completed`;
+const NOTE_COLS = 'session_id, day_exercise_id, exercise_name, exercise_position, notes';
 
 interface SessionParams {
   id: string;
@@ -31,6 +32,15 @@ interface LoggedSetParams {
   reps: number;
 }
 
+interface NoteParams {
+  id: string;
+  sessionId: string;
+  exerciseId: string;
+  exerciseName: string;
+  exerciseOrder: number;
+  notes: string;
+}
+
 interface SessionDetailRow extends SessionRow {
   day_name: string;
   routine_id: string;
@@ -40,6 +50,9 @@ interface SessionDetailRow extends SessionRow {
 interface SessionStatements {
   insertSession: Statement<SessionParams>;
   insertSet: Statement<LoggedSetParams>;
+  insertNote: Statement<NoteParams>;
+  notesBySession: Statement<[string], SessionNoteRow>;
+  notesByDay: Statement<[string, number], SessionNoteRow>;
   findDetail: Statement<[string], SessionDetailRow>;
   setsBySession: Statement<[string], LoggedSetRow>;
   findByDay: Statement<[string, number], SessionRow>;
@@ -65,6 +78,15 @@ export class SqliteSessionRepository implements SessionRepository {
         VALUES (@id, @sessionId, @exerciseId, @exerciseName, @exerciseOrder,
                 @setNumber, @setType, @weight, @reps, 1,
                 (SELECT catalog_exercise_id FROM day_exercises WHERE id = @exerciseId))`),
+      insertNote: db.prepare(`
+        INSERT INTO session_exercise_notes (id, ${NOTE_COLS})
+        VALUES (@id, @sessionId, @exerciseId, @exerciseName, @exerciseOrder, @notes)`),
+      notesBySession: db.prepare(
+        `SELECT ${NOTE_COLS} FROM session_exercise_notes WHERE session_id = ? ORDER BY exercise_position`,
+      ),
+      notesByDay: db.prepare(`
+        SELECT ${NOTE_COLS} FROM session_exercise_notes WHERE session_id IN (${latestIds})
+        ORDER BY exercise_position`),
       findDetail: db.prepare(`
         SELECT s.id, s.workout_day_id, s.started_at, s.completed_at, s.duration_seconds, s.notes,
                d.name AS day_name, r.id AS routine_id, r.name AS routine_name
@@ -110,6 +132,16 @@ export class SqliteSessionRepository implements SessionRepository {
           reps: set.actualReps,
         }),
       );
+      record.exerciseNotes.forEach((note) =>
+        this.stmt.insertNote.run({
+          id: randomUUID(),
+          sessionId: id,
+          exerciseId: note.dayExerciseId,
+          exerciseName: note.exerciseName,
+          exerciseOrder: note.exerciseOrder,
+          notes: note.notes,
+        }),
+      );
     })();
 
     const created = await this.findById(id);
@@ -121,7 +153,11 @@ export class SqliteSessionRepository implements SessionRepository {
     const row = this.stmt.findDetail.get(sessionId);
     if (!row) return null;
     return {
-      ...toSession(row, this.stmt.setsBySession.all(sessionId).map(toLoggedSet)),
+      ...toSession(
+        row,
+        this.stmt.setsBySession.all(sessionId).map(toLoggedSet),
+        this.stmt.notesBySession.all(sessionId).map(toSessionNote),
+      ),
       dayName: row.day_name,
       routineId: row.routine_id,
       routineName: row.routine_name,
@@ -131,7 +167,10 @@ export class SqliteSessionRepository implements SessionRepository {
   async findByDay(dayId: string, limit: number): Promise<WorkoutSession[]> {
     const sessions = this.stmt.findByDay.all(dayId, limit);
     const setsBySession = groupBy(this.stmt.setsByDay.all(dayId, limit), (set) => set.session_id);
-    return sessions.map((row) => toSession(row, (setsBySession.get(row.id) ?? []).map(toLoggedSet)));
+    const notesBySession = groupBy(this.stmt.notesByDay.all(dayId, limit), (note) => note.session_id);
+    return sessions.map((row) =>
+      toSession(row, (setsBySession.get(row.id) ?? []).map(toLoggedSet), (notesBySession.get(row.id) ?? []).map(toSessionNote)),
+    );
   }
 
   async delete(sessionId: string): Promise<boolean> {

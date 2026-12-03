@@ -10,6 +10,7 @@ import type { RoutineController } from './controllers/routine.controller.js';
 import type { SessionController } from './controllers/session.controller.js';
 import type { WorkoutDayController } from './controllers/workout-day.controller.js';
 import { requestContext } from './logging/request-context.js';
+import { jsonBodyParser } from './middlewares/body-parser.middleware.js';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware.js';
 import { apiRateLimit } from './middlewares/rate-limit.middleware.js';
 import { securityMiddlewares } from './middlewares/security.middleware.js';
@@ -61,7 +62,7 @@ export function createApp(deps: AppDependencies): Express {
   if (trustProxy > 0) app.set('trust proxy', trustProxy);
   app.use(securityMiddlewares(corsOrigin));
   app.use(compression()); // gzip for the JS bundle and JSON (no nginx in front on Railway).
-  app.use(express.json({ limit: '10kb' }));
+  app.use(jsonBodyParser());
 
   // Every API request except the health check counts against the general limit.
   app.use('/api', apiRateLimit());

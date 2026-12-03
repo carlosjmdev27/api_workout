@@ -1,5 +1,5 @@
 import type { LoggedSet, WorkoutSession } from '@gym/shared';
-import { bestSet, exerciseKeyOf, isBetterSet, sessionTotals, type BestSet, type SessionTotals } from './stats';
+import { bestSet, exerciseKeyOf, sessionTotals, type BestSet, type SessionTotals } from './stats';
 
 /** The session of the same day completed right before `session` (history is newest first). */
 export function previousSessionOf(session: WorkoutSession, history: WorkoutSession[]): WorkoutSession | undefined {
@@ -27,14 +27,12 @@ export interface ExerciseComparison {
   totalReps: number;
   /** Reps today minus the previous session's, when it also had this exercise. */
   repsDelta: number | null;
-  /** Today's best set beats every earlier session (more weight, or same weight and more reps). */
-  isRecord: boolean;
 }
 
 const repsOf = (sets: LoggedSet[]): number =>
   sets.reduce((sum, set) => sum + (set.completed ? (set.actualReps ?? 0) : 0), 0);
 
-/** Per-exercise progress of `session` vs the previous one and vs all earlier sessions. */
+/** Per-exercise progress of `session` vs the previous session of the same day (records: see SessionRecord). */
 export function compareExercises(session: WorkoutSession, history: WorkoutSession[]): ExerciseComparison[] {
   const time = Date.parse(session.completedAt);
   const earlier = history.filter((other) => other.id !== session.id && Date.parse(other.completedAt) < time);
@@ -46,7 +44,6 @@ export function compareExercises(session: WorkoutSession, history: WorkoutSessio
     const best = bestSet(setsOf(session));
     const previousSets = previous ? setsOf(previous) : [];
     const previousBest = bestSet(previousSets);
-    const earlierBests = earlier.flatMap((s) => bestSet(setsOf(s)) ?? []);
     const totalReps = repsOf(setsOf(session));
 
     return {
@@ -59,7 +56,6 @@ export function compareExercises(session: WorkoutSession, history: WorkoutSessio
         : null,
       totalReps,
       repsDelta: previousSets.length > 0 ? totalReps - repsOf(previousSets) : null,
-      isRecord: best !== null && earlierBests.length > 0 && earlierBests.every((other) => isBetterSet(best, other)),
     };
   });
 }

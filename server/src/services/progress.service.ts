@@ -4,12 +4,14 @@ import {
   type ExerciseProgressDetail,
   type ExerciseSessionEntry,
   type PersonalRecord,
+  type SessionRecord,
   type TrainedExercise,
   type WeeklyVolume,
 } from '@gym/shared';
 import { NotFoundError } from '../errors/app-error.js';
 import type { CatalogRepository } from '../repositories/catalog.repository.js';
-import type { ExerciseSetRecord, ProgressRepository } from '../repositories/progress.repository.js';
+import type { ExerciseSetRecord, ProgressRepository, RecordCandidateSet } from '../repositories/progress.repository.js';
+import type { AccessGuard } from './access.guard.js';
 import { toWeeklyVolume, weekRange, type WeekBounds } from './weekly-volume.js';
 import type { WorkoutDayService } from './workout-day.service.js';
 
@@ -43,16 +45,23 @@ function personalRecord(sessions: ExerciseSessionEntry[]): PersonalRecord | null
   return record;
 }
 
+/** Best set (more weight, then more reps); the first one found wins a tie. */
+function best(sets: RecordCandidateSet[]): RecordCandidateSet | null {
+  return sets.reduce<RecordCandidateSet | null>((top, set) => (!top || isBetterSet(set, top) ? set : top), null);
+}
+
 /** Global progression per catalog exercise, across every routine and day of the user. */
 export class ProgressService {
   private readonly progress: ProgressRepository;
   private readonly catalog: CatalogRepository;
   private readonly days: WorkoutDayService;
+  private readonly access: AccessGuard;
 
-  constructor(progress: ProgressRepository, catalog: CatalogRepository, days: WorkoutDayService) {
+  constructor(progress: ProgressRepository, catalog: CatalogRepository, days: WorkoutDayService, access: AccessGuard) {
     this.progress = progress;
     this.catalog = catalog;
     this.days = days;
+    this.access = access;
   }
 
   listTrained(userId: string): Promise<TrainedExercise[]> {
@@ -82,6 +91,33 @@ export class ProgressService {
       marks.push({ dayExerciseId: exercise.id, weight, reps, date, routineName, dayName });
     }
     return marks;
+  }
+
+  /**
+   * Personal records beaten in a session: catalog exercises whose best set there beats the best
+   * of every earlier session (any routine). An exercise done for the first time is not a record.
+   */
+  async sessionRecords(userId: string, sessionId: string): Promise<SessionRecord[]> {
+    await this.access.assertSession(userId, sessionId); // 404 if not the user's.
+    const byExercise = new Map<string, RecordCandidateSet[]>();
+    for (const set of await this.progress.recordCandidates(userId, sessionId)) {
+      byExercise.set(set.catalogExerciseId, [...(byExercise.get(set.catalogExerciseId) ?? []), set]);
+    }
+    const records: SessionRecord[] = [];
+    for (const [catalogExerciseId, sets] of byExercise) {
+      const today = best(sets.filter((set) => set.sessionId === sessionId));
+      const before = best(sets.filter((set) => set.sessionId !== sessionId));
+      if (!today || !before || !isBetterSet(today, before)) continue;
+      records.push({
+        catalogExerciseId,
+        exerciseName: today.exerciseName,
+        weight: today.weight,
+        reps: today.reps,
+        previousWeight: before.weight,
+        previousReps: before.reps,
+      });
+    }
+    return records;
   }
 
   /** Effective sets and volume per muscle group: the week starting at `weekStart` vs. the one before. */

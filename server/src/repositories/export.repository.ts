@@ -10,6 +10,8 @@ export interface ExportSetRecord {
   setType: string;
   weight: number | null;
   reps: number | null;
+  /** Note written for that exercise in that session (repeated on each of its sets), or null. */
+  exerciseNote: string | null;
 }
 
 /** One finished workout of the user (export). */

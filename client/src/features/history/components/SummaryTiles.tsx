@@ -28,7 +28,7 @@ export function SummaryTiles({ durationSeconds, totals }: SummaryTilesProps): JS
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <Tile label="Duración" value={durationSeconds === null ? '—' : formatDuration(durationSeconds)} />
-      <Tile label="Peso movido" value={formatWeight(current.volume, unit)} delta={delta(current.volume, previous?.volume, unit)} />
+      <Tile label="Volumen total" value={formatWeight(current.volume, unit)} delta={delta(current.volume, previous?.volume, unit)} />
       <Tile label="Series hechas" value={String(current.completedSets)} delta={delta(current.completedSets, previous?.completedSets)} />
       <Tile label="Reps totales" value={String(current.totalReps)} delta={delta(current.totalReps, previous?.totalReps)} />
     </dl>

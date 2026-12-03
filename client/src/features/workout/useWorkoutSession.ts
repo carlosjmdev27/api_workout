@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { SessionInput, WorkoutDayDetail, WorkoutSession } from '@gym/shared';
+import type { ExerciseLastMark, SessionInput, WorkoutDayDetail, WorkoutSession } from '@gym/shared';
 import type { FieldErrors } from '../../utils/validation';
 import {
   clearActiveWorkout,
@@ -8,7 +8,10 @@ import {
   type ActiveWorkout,
   type RowEntry,
 } from './active-workout';
-import { buildGroups, buildSessionPayload, completionErrors, entryFor, isPending, rowKey } from './workout-model';
+import { buildGroups, buildSessionPayload, completionErrors, isPending, rowKey, type RowView } from './workout-model';
+import { resolveRows, stepWeight } from './workout-suggestions';
+
+const EMPTY_VIEW: RowView = { entry: { weight: '', reps: '', completed: false }, suggestedReps: '' };
 
 function freshWorkout(day: WorkoutDayDetail): ActiveWorkout {
   return {
@@ -20,11 +23,16 @@ function freshWorkout(day: WorkoutDayDetail): ActiveWorkout {
     notes: '',
     entries: {},
     extras: {},
+    exerciseNotes: {},
   };
 }
 
 /** State of the active workout. Persisted from the very first render (timer never resets). */
-export function useWorkoutSession(day: WorkoutDayDetail, lastSession: WorkoutSession | undefined) {
+export function useWorkoutSession(
+  day: WorkoutDayDetail,
+  lastSession: WorkoutSession | undefined,
+  lastMarks: ReadonlyMap<string, ExerciseLastMark>,
+) {
   const [resumed] = useState(() => loadActiveWorkout()?.dayId === day.id);
   const [state, setState] = useState<ActiveWorkout>(() => {
     const existing = loadActiveWorkout();
@@ -37,12 +45,10 @@ export function useWorkoutSession(day: WorkoutDayDetail, lastSession: WorkoutSes
 
   const groups = useMemo(() => buildGroups(day, lastSession, state.extras), [day, lastSession, state.extras]);
   const rows = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
-  const rowByKey = useMemo(() => new Map(rows.map((row) => [row.key, row])), [rows]);
+  const views = useMemo(() => resolveRows(groups, state.entries, lastMarks), [groups, state.entries, lastMarks]);
 
-  const entryOf = (key: string): RowEntry => {
-    const row = rowByKey.get(key);
-    return row ? entryFor(row, state.entries) : { weight: '', reps: '', completed: false };
-  };
+  const viewOf = (key: string): RowView => views.get(key) ?? EMPTY_VIEW;
+  const entryOf = (key: string): RowEntry => viewOf(key).entry;
 
   const setEntry = (key: string, entry: RowEntry): void => {
     setState((previous) => ({ ...previous, entries: { ...previous.entries, [key]: entry } }));
@@ -62,13 +68,20 @@ export function useWorkoutSession(day: WorkoutDayDetail, lastSession: WorkoutSes
     setRowError(key, null);
   };
 
-  /** Returns false when the set cannot be ticked yet (reps missing/invalid). */
+  /** -2.5 / +2.5 kg; ignored when the result would not be a valid weight (> 0). */
+  const adjustWeight = (key: string, direction: 1 | -1): void => {
+    const next = stepWeight(entryOf(key).weight, direction);
+    if (next !== null) setValue(key, 'weight', next);
+  };
+
+  /** Returns false when the set cannot be ticked yet (reps missing/invalid). Empty reps take the suggestion. */
   const toggle = (key: string): boolean => {
-    const entry = entryOf(key);
-    if (entry.completed) {
-      setEntry(key, { ...entry, completed: false });
+    const { entry: current, suggestedReps } = viewOf(key);
+    if (current.completed) {
+      setEntry(key, { ...current, completed: false });
       return true;
     }
+    const entry = current.reps.trim() === '' && suggestedReps !== '' ? { ...current, reps: suggestedReps } : current;
     const errors = completionErrors(entry);
     setRowError(key, errors);
     if (!errors) setEntry(key, { ...entry, completed: true });
@@ -88,7 +101,7 @@ export function useWorkoutSession(day: WorkoutDayDetail, lastSession: WorkoutSes
   };
 
   const buildPayload = (includePending: boolean): SessionInput | null => {
-    const result = buildSessionPayload(day.id, rows, state.entries, { ...state, includePending });
+    const result = buildSessionPayload(day.id, rows, views, { ...state, includePending });
     setRowErrors(result.ok ? {} : result.rowErrors);
     setFormError(result.ok ? null : result.message);
     return result.ok ? result.data : null;
@@ -105,9 +118,14 @@ export function useWorkoutSession(day: WorkoutDayDetail, lastSession: WorkoutSes
     completedCount: entries.filter((entry) => entry.completed).length,
     pendingCount: entries.filter(isPending).length,
     totalCount: rows.length,
+    viewOf,
     entryOf,
     setValue,
+    adjustWeight,
     toggle,
+    exerciseNoteOf: (exerciseId: string): string => state.exerciseNotes[exerciseId] ?? '',
+    setExerciseNote: (exerciseId: string, note: string) =>
+      setState((previous) => ({ ...previous, exerciseNotes: { ...previous.exerciseNotes, [exerciseId]: note } })),
     addExtra: (exerciseId: string) => changeExtras(exerciseId, 1),
     removeExtra: (exerciseId: string) => changeExtras(exerciseId, -1),
     setNotes: (notes: string) => setState((previous) => ({ ...previous, notes })),

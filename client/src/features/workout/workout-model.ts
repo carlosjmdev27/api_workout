@@ -2,6 +2,7 @@ import {
   LIMITS,
   sessionInputSchema,
   type DayExercise,
+  type ExerciseNoteInput,
   type LoggedSet,
   type SessionInput,
   type SetType,
@@ -24,8 +25,13 @@ export interface WorkoutRow {
   isExtra: boolean;
   /** Same exercise + set number in the previous session ("ghost data"). */
   previous: LoggedSet | null;
-  /** Pre-filled weight: last weight used, or the target. */
-  defaultWeight: string;
+}
+
+/** A row as shown: its entry (stored, or pre-filled from the suggestion) and the reps offered. */
+export interface RowView {
+  entry: RowEntry;
+  /** Reps proposed as placeholder; ticking the set with reps empty uses them ('' = none). */
+  suggestedReps: string;
 }
 
 export interface WorkoutGroup {
@@ -66,16 +72,11 @@ export function buildGroups(
       return [{
         key, exerciseId: exercise.id, setNumber, setType: set.setType, isExtra, previous,
         targetRepMin: set.targetRepMin, targetRepMax: set.targetRepMax, targetWeight: set.targetWeight,
-        defaultWeight: toInputText(previous?.actualWeight ?? set.targetWeight),
       }];
     });
     return { exercise, rows, canAddExtra: rows.length < LIMITS.LOGGED_SET_NUMBER_MAX };
   });
 }
-
-/** Weight starts pre-filled; reps always start empty (they must be typed). */
-export const entryFor = (row: WorkoutRow, entries: Record<string, RowEntry>): RowEntry =>
-  entries[row.key] ?? { weight: row.defaultWeight, reps: '', completed: false };
 
 /** Reps typed but the set not ticked: asked about when finishing. */
 export const isPending = (entry: RowEntry): boolean => !entry.completed && entry.reps.trim() !== '';
@@ -87,9 +88,8 @@ export function completionErrors(entry: RowEntry): FieldErrors | null {
   const weight = parseDecimal(entry.weight);
   if (reps === null) errors.actualReps = 'Escribe las reps hechas';
   else if (!Number.isInteger(reps) || reps < 0 || reps > LIMITS.REPS_MAX) errors.actualReps = 'Reps no válidas';
-  if (weight !== null && (!Number.isFinite(weight) || weight < 0 || weight > LIMITS.WEIGHT_MAX)) {
-    errors.actualWeight = 'Peso no válido';
-  }
+  if (weight !== null && (!Number.isFinite(weight) || weight > LIMITS.WEIGHT_MAX)) errors.actualWeight = 'Peso no válido';
+  else if (weight !== null && weight <= 0) errors.actualWeight = 'El peso debe ser mayor que 0 (vacío = sin peso)';
   return Object.keys(errors).length > 0 ? errors : null;
 }
 
@@ -100,19 +100,31 @@ export type PayloadResult =
 interface PayloadOptions {
   startedAt: string;
   notes: string;
+  /** Note of the day per exercise id (only those with saved sets are sent). */
+  exerciseNotes: Record<string, string>;
   /** Also save sets with reps typed but not ticked. */
   includePending: boolean;
+}
+
+/** Notes of the exercises that have sets in the payload, trimmed; empty ones are dropped. */
+function notesFor(chosen: WorkoutRow[], notes: Record<string, string>): ExerciseNoteInput[] {
+  const ids = [...new Set(chosen.map((row) => row.exerciseId))];
+  return ids.flatMap((id) => {
+    const text = (notes[id] ?? '').trim();
+    return text === '' ? [] : [{ dayExerciseId: id, notes: text }];
+  });
 }
 
 /** Completed sets (+ pending ones if confirmed), validated with the API schema. */
 export function buildSessionPayload(
   dayId: string,
   rows: WorkoutRow[],
-  entries: Record<string, RowEntry>,
+  views: ReadonlyMap<string, RowView>,
   options: PayloadOptions,
 ): PayloadResult {
+  const entryOf = (row: WorkoutRow): RowEntry => views.get(row.key)?.entry ?? { weight: '', reps: '', completed: false };
   const chosen = rows.filter((row) => {
-    const entry = entryFor(row, entries);
+    const entry = entryOf(row);
     return entry.completed || (options.includePending && isPending(entry));
   });
   if (chosen.length === 0) {
@@ -124,8 +136,9 @@ export function buildSessionPayload(
     startedAt: options.startedAt,
     completedAt: new Date().toISOString(),
     notes: options.notes,
+    exerciseNotes: notesFor(chosen, options.exerciseNotes),
     sets: chosen.map((row) => {
-      const entry = entryFor(row, entries);
+      const entry = entryOf(row);
       return {
         dayExerciseId: row.exerciseId,
         setNumber: row.setNumber,
@@ -139,9 +152,11 @@ export function buildSessionPayload(
 
   const rowErrors: Record<string, FieldErrors> = {};
   Object.entries(result.errors).forEach(([path, message]) => {
-    const [, index, field] = path.split('.');
+    const [list, index, field] = path.split('.');
+    if (list !== 'sets') return; // Exercise notes: the input already caps their length.
     const row = chosen[Number(index)];
     if (row && field) rowErrors[row.key] = { ...rowErrors[row.key], [field]: message };
   });
-  return { ok: false, rowErrors, message: 'Revisa los valores marcados en rojo.' };
+  const message = Object.keys(rowErrors).length > 0 ? 'Revisa los valores marcados en rojo.' : 'Revisa las notas de los ejercicios.';
+  return { ok: false, rowErrors, message };
 }

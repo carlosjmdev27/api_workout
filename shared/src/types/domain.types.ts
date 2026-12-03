@@ -139,6 +139,15 @@ export interface LoggedSet {
   completed: boolean;
 }
 
+/** Short note written for one exercise during the session (snapshot of its name/order, like the sets). */
+export interface SessionExerciseNote {
+  /** null if the exercise was later removed from the template. */
+  dayExerciseId: string | null;
+  exerciseName: string;
+  exerciseOrder: number;
+  notes: string;
+}
+
 export interface WorkoutSession {
   id: string;
   workoutDayId: string;
@@ -149,6 +158,19 @@ export interface WorkoutSession {
   durationSeconds: number | null;
   notes: string | null;
   sets: LoggedSet[];
+  /** One per exercise at most, in workout order (empty for sessions without notes). */
+  exerciseNotes: SessionExerciseNote[];
+}
+
+/** A personal record beaten in a session: its best set vs. the best of every earlier session (any routine). */
+export interface SessionRecord {
+  catalogExerciseId: string;
+  /** Name as saved in the session (matches LoggedSet.exerciseName). */
+  exerciseName: string;
+  weight: number | null;
+  reps: number;
+  previousWeight: number | null;
+  previousReps: number;
 }
 
 /** A session plus the names needed to show it on its own page (summary). */

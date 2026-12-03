@@ -8,36 +8,41 @@ import { ErrorState, LoadingState } from '../../../components/StatusViews';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { getErrorMessage } from '../../../utils/errors';
 import { formatDateTime } from '../../../utils/format';
-import { useDayHistoryQuery, useSessionQuery } from '../../workout/hooks';
+import { useDayHistoryQuery, useSessionQuery, useSessionRecordsQuery } from '../../workout/hooks';
 import { compareExercises, compareTotals, previousSessionOf } from '../compare';
 import { ExerciseComparisonTable } from '../components/ExerciseComparisonTable';
+import { SessionRecordsList } from '../components/SessionRecordsList';
 import { SessionSetsList } from '../components/SessionSetsList';
 import { SummaryTiles } from '../components/SummaryTiles';
 
 function Summary({ session, history }: { session: WorkoutSessionDetail; history: WorkoutSession[] }): JSX.Element {
   const previous = previousSessionOf(session, history);
   const exercises = compareExercises(session, history);
-  const records = exercises.filter((exercise) => exercise.isRecord).length;
+  // Optional extra: the summary never waits for the records nor fails because of them.
+  const records = useSessionRecordsQuery(session.id).data ?? [];
+  const recordNames = new Set(records.map((record) => record.exerciseName));
 
   return (
     <div className="space-y-6">
       <PageHeader title={`Resumen · ${session.dayName}`} description={`${session.routineName} · ${formatDateTime(session.completedAt)}`}>
         <p className="pt-1 text-sm text-muted-foreground">
           {previous ? `Comparado con tu sesión del ${formatDateTime(previous.completedAt)}.` : 'Primera sesión registrada de esta tabla.'}
-          {records > 0 && ` ${records === 1 ? 'Has batido 1 récord' : `Has batido ${records} récords`} de peso (o de reps con el mismo peso).`}
+          {records.length > 0 && ` ${records.length === 1 ? 'Has batido 1 récord personal' : `Has batido ${records.length} récords personales`} (más peso, o más reps con el mismo peso).`}
         </p>
       </PageHeader>
 
       <SummaryTiles durationSeconds={session.durationSeconds} totals={compareTotals(session, previous)} />
 
+      {records.length > 0 && <SessionRecordsList records={records} />}
+
       <section aria-labelledby="compare-title" className="space-y-3">
         <h2 id="compare-title" className="text-lg font-semibold text-foreground">Comparativa por ejercicio</h2>
-        <ExerciseComparisonTable rows={exercises} />
+        <ExerciseComparisonTable rows={exercises} recordNames={recordNames} />
       </section>
 
       <section aria-labelledby="sets-title" className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
         <h2 id="sets-title" className="text-lg font-semibold text-foreground">Series realizadas</h2>
-        <SessionSetsList sets={session.sets} />
+        <SessionSetsList sets={session.sets} notes={session.exerciseNotes} />
         {session.notes && <p className="whitespace-pre-line rounded-lg bg-muted/50 p-2 text-sm text-muted-foreground">{session.notes}</p>}
       </section>
 

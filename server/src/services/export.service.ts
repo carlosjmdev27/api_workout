@@ -30,9 +30,9 @@ const today = (): string => new Date().toISOString().slice(0, 10);
 function setsBySession(sets: readonly ExportSetRecord[]): Map<string, object[]> {
   const grouped = new Map<string, object[]>();
   for (const set of sets) {
-    const { exerciseName, exercisePosition, setNumber, setType, weight, reps } = set;
+    const { exerciseName, exercisePosition, setNumber, setType, weight, reps, exerciseNote } = set;
     const list = grouped.get(set.sessionId) ?? [];
-    list.push({ exerciseName, exercisePosition, setNumber, setType, weightKg: weight, reps });
+    list.push({ exerciseName, exercisePosition, setNumber, setType, weightKg: weight, reps, exerciseNote });
     grouped.set(set.sessionId, list);
   }
   return grouped;
@@ -78,9 +78,9 @@ export class ExportService {
 
   private async setsCsv(userId: string): Promise<ExportFile> {
     const rows = (await this.deps.history.sets(userId)).map((set) => [
-      set.completedAt, set.routineName, set.dayName, set.exerciseName, set.setNumber, set.setType, set.weight, set.reps,
+      set.completedAt, set.routineName, set.dayName, set.exerciseName, set.setNumber, set.setType, set.weight, set.reps, set.exerciseNote,
     ]);
-    const header = ['fecha', 'rutina', 'tabla', 'ejercicio', 'serie', 'tipo', 'peso_kg', 'repeticiones'];
+    const header = ['fecha', 'rutina', 'tabla', 'ejercicio', 'serie', 'tipo', 'peso_kg', 'repeticiones', 'nota_ejercicio'];
     return { filename: `auraworkout-series-${today()}.csv`, contentType: 'text/csv; charset=utf-8', body: toCsv(header, rows) };
   }
 
