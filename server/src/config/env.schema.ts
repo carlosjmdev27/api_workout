@@ -65,6 +65,11 @@ const envSchema = z.object({
       }
       return sender;
     }),
+  /**
+   * Optional: on every start, the existing account with this email becomes an admin (Fase 24).
+   * The API never assigns roles. Removing the variable does not demote anybody.
+   */
+  ADMIN_EMAIL: optional(z.email().transform((value) => value.toLowerCase())),
 }).superRefine((env, ctx) => {
   if (env.NODE_ENV === 'production' && !env.APP_URL) {
     ctx.addIssue({ code: 'custom', path: ['APP_URL'], message: 'APP_URL is required in production (public URL for the email links)' });

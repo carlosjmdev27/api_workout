@@ -1,4 +1,4 @@
-import type { IdentityUpdate, PersonalProfileUpdate, PhysicalProfileUpdate, User } from '@gym/shared';
+import type { IdentityUpdate, PersonalProfileUpdate, PhysicalProfileUpdate, User, UserRole } from '@gym/shared';
 
 /** A user plus private columns, which never leave the auth services. */
 export interface UserWithHash extends User {
@@ -6,6 +6,15 @@ export interface UserWithHash extends User {
   emailVerified: boolean;
   /** Goes into every JWT; bumping it closes every session of the user. */
   tokenVersion: number;
+  /** false: disabled by an admin (cannot log in). */
+  isActive: boolean;
+}
+
+/** What every authenticated request needs to know about its user (read on each request). */
+export interface SessionState {
+  tokenVersion: number;
+  role: UserRole;
+  isActive: boolean;
 }
 
 /** Pending one-time link (email confirmation / password reset): SHA-256 of the emailed token + expiry (epoch ms). */
@@ -46,8 +55,8 @@ export interface UserRepository {
   /** By email OR username (both stored in lowercase; compared case-insensitively). */
   findByIdentifier(identifier: string): Promise<UserWithHash | null>;
   findById(id: string): Promise<User | null>;
-  /** Current session version (see UserWithHash.tokenVersion). null = the user does not exist. */
-  findTokenVersion(id: string): Promise<number | null>;
+  /** Session version, role and status (see SessionState). null = the user does not exist. */
+  findSessionState(id: string): Promise<SessionState | null>;
   /**
    * Creates the account atomically. If it is the first one, every row still without
    * owner (routines, sessions, custom exercises) is assigned to it in the same transaction.

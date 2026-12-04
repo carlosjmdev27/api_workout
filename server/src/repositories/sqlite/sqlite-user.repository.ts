@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { Database, Statement } from 'better-sqlite3';
-import { isCountryCode, isSex, type User } from '@gym/shared';
+import { isCountryCode, isSex, isUserRole, type User, type UserRole } from '@gym/shared';
 import type {
   CreateUserResult,
   IdentityData,
   NewUserRecord,
   PersonalData,
   PhysicalData,
+  SessionState,
   UniqueField,
   UpdateIdentityResult,
   UserRepository,
@@ -29,10 +30,15 @@ interface UserRow {
   sex: string | null;
   email_verified: number;
   token_version: number;
+  role: string;
+  is_active: number;
 }
 
 const COLS = `id, email, username, password_hash, name, last_name, country, birth_date, height_cm,
-  created_at, body_weight, sex, email_verified, token_version`;
+  created_at, body_weight, sex, email_verified, token_version, role, is_active`;
+
+/** The CHECK only lets 'user' / 'admin' in; anything else is treated as the least privileged. */
+export const roleOf = (value: string): UserRole => (isUserRole(value) ? value : 'user');
 
 const toUser = (row: UserRow): User => ({
   id: row.id,
@@ -47,6 +53,7 @@ const toUser = (row: UserRow): User => ({
   createdAt: row.created_at,
   bodyWeight: row.body_weight,
   sex: row.sex !== null && isSex(row.sex) ? row.sex : null,
+  role: roleOf(row.role),
 });
 
 /** Which UNIQUE column was violated ("UNIQUE constraint failed: users.username"), if any. */
@@ -72,7 +79,7 @@ export class SqliteUserRepository implements UserRepository {
     updatePhysical: Statement<PhysicalData & { id: string }>;
     updateIdentity: Statement<IdentityData & { id: string }>;
     updateIdentityReverify: Statement<IdentityData & VerificationTicket & { id: string }>;
-    tokenVersion: Statement<[string], { token_version: number }>;
+    sessionState: Statement<[string], Pick<UserRow, 'token_version' | 'role' | 'is_active'>>;
     changePassword: Statement<{ id: string; hash: string }, { token_version: number }>;
     setVerification: Statement<VerificationTicket & { id: string }>;
     confirm: Statement<{ tokenHash: string; now: number }>;
@@ -114,7 +121,7 @@ export class SqliteUserRepository implements UserRepository {
            reset_token_hash = NULL, reset_token_expires = NULL
          WHERE id = @id`,
       ),
-      tokenVersion: db.prepare('SELECT token_version FROM users WHERE id = ?'),
+      sessionState: db.prepare('SELECT token_version, role, is_active FROM users WHERE id = ?'),
       // One statement = atomic: the new hash and the closed sessions go together.
       changePassword: db.prepare(
         `UPDATE users SET password_hash = @hash, token_version = token_version + 1,
@@ -137,7 +144,13 @@ export class SqliteUserRepository implements UserRepository {
   async findByIdentifier(identifier: string): Promise<UserWithHash | null> {
     const row = this.stmt.findByIdentifier.get({ identifier });
     if (!row) return null;
-    return { ...toUser(row), passwordHash: row.password_hash, emailVerified: row.email_verified === 1, tokenVersion: row.token_version };
+    return {
+      ...toUser(row),
+      passwordHash: row.password_hash,
+      emailVerified: row.email_verified === 1,
+      tokenVersion: row.token_version,
+      isActive: row.is_active === 1,
+    };
   }
 
   async findById(id: string): Promise<User | null> {
@@ -145,8 +158,9 @@ export class SqliteUserRepository implements UserRepository {
     return row ? toUser(row) : null;
   }
 
-  async findTokenVersion(id: string): Promise<number | null> {
-    return this.stmt.tokenVersion.get(id)?.token_version ?? null;
+  async findSessionState(id: string): Promise<SessionState | null> {
+    const row = this.stmt.sessionState.get(id);
+    return row ? { tokenVersion: row.token_version, role: roleOf(row.role), isActive: row.is_active === 1 } : null;
   }
 
   async updatePersonal(id: string, data: PersonalData): Promise<User | null> {

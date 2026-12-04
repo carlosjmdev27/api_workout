@@ -14,7 +14,7 @@ function readApiUrl(): string {
 
 const BASE_URL: string = readApiUrl();
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Error raised for any failed API call (HTTP error, network down, bad response). */
 export class ApiRequestError extends Error {

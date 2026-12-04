@@ -1,7 +1,8 @@
 import type { JSX } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { ErrorState, LoadingState } from '../../../components/StatusViews';
-import { useAuth } from '../auth-context';
+import { ShieldOff } from 'lucide-react';
+import { EmptyState, ErrorState, LoadingState } from '../../../components/StatusViews';
+import { useAuth, useCurrentUser } from '../auth-context';
 
 /** Where the user wanted to go before being sent to /login. */
 export interface LoginRedirectState {
@@ -21,6 +22,18 @@ export function ProtectedRoute(): JSX.Element {
     // Expired session / deep link: come back here after login. Explicit logout: start fresh.
     const redirect: LoginRedirectState | undefined = state.loggedOut ? undefined : { from: `${location.pathname}${location.search}` };
     return <Navigate to="/login" replace state={redirect} />;
+  }
+  return <Outlet />;
+}
+
+/**
+ * Admin area (inside ProtectedRoute): any other role sees "access denied". The API enforces
+ * it again on every /api/admin request; this only avoids showing a page that cannot load.
+ */
+export function AdminRoute(): JSX.Element {
+  const user = useCurrentUser();
+  if (user.role !== 'admin') {
+    return <EmptyState icon={ShieldOff} title="Acceso denegado" description="Esta sección es solo para administradores." />;
   }
   return <Outlet />;
 }

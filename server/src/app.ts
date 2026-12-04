@@ -1,5 +1,6 @@
 import compression from 'compression';
 import express, { type Express, type RequestHandler } from 'express';
+import type { AdminController } from './controllers/admin.controller.js';
 import type { AuthController } from './controllers/auth.controller.js';
 import type { CatalogController } from './controllers/catalog.controller.js';
 import type { ExportController } from './controllers/export.controller.js';
@@ -15,6 +16,7 @@ import { errorHandler, notFoundHandler } from './middlewares/error.middleware.js
 import { apiRateLimit } from './middlewares/rate-limit.middleware.js';
 import { securityMiddlewares } from './middlewares/security.middleware.js';
 import { serveSpa } from './middlewares/spa.middleware.js';
+import { createAdminRouter } from './routes/admin.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createCatalogRouter } from './routes/catalog.routes.js';
 import { createDayExerciseRouter } from './routes/day-exercise.routes.js';
@@ -36,6 +38,7 @@ export interface AppControllers {
   profile: ProfileController;
   progress: ProgressController;
   exportData: ExportController;
+  admin: AdminController;
 }
 
 export interface AppDependencies {
@@ -81,6 +84,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api', createProfileRouter(controllers.profile));
   app.use('/api', createProgressRouter(controllers.progress));
   app.use('/api', createExportRouter(controllers.exportData));
+  app.use('/api', createAdminRouter(controllers.admin)); // Role 'admin' checked inside.
 
   // Web (production): static files + SPA fallback for every non-/api GET.
   if (publicDir) app.use(serveSpa(publicDir));

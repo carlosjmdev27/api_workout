@@ -2,6 +2,7 @@ import type { Equipment, MuscleGroup } from '../catalog.js';
 import type { SetType } from '../set-types.js';
 import type { CountryCode } from '../countries.js';
 import type { Sex } from '../schemas/profile.schema.js';
+import type { UserRole } from '../schemas/admin.schema.js';
 
 /** One weigh-in of the body weight history (kg). At most one per day. */
 export interface WeightLog {
@@ -36,6 +37,38 @@ export interface User {
   /** Current body weight in kg (newest weigh-in), or null if not set. */
   bodyWeight: number | null;
   sex: Sex | null;
+  /** 'admin' sees the administration panel (Fase 24). */
+  role: UserRole;
+}
+
+/** Account as listed in the administration panel: no hashes nor tokens, ever. */
+export interface AdminUser {
+  id: string;
+  email: string;
+  username: string;
+  name: string;
+  role: UserRole;
+  isActive: boolean;
+  emailVerified: boolean;
+  createdAt: string;
+  /** Completed workout sessions. */
+  sessionCount: number;
+}
+
+/** Aggregated figures of the administration panel. */
+export interface AdminOverview {
+  users: { total: number; active: number; verified: number; admins: number };
+  routines: number;
+  /** Completed workout sessions of every user. */
+  sessions: number;
+  /** Email configuration, without secrets: 'brevo' = real emails, 'console' = only in the server log. */
+  email: { provider: 'brevo' | 'console'; verificationRequired: boolean };
+}
+
+/** Base catalog entry as managed by an admin. */
+export interface AdminCatalogExercise extends CatalogExercise {
+  /** Routine exercises or logged sets point to it: it cannot be deleted (only renamed). */
+  inUse: boolean;
 }
 
 /**

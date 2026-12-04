@@ -3,7 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { NotFound } from './components/NotFound';
 import { AuthProvider } from './features/auth/AuthProvider';
-import { ProtectedRoute, PublicOnlyRoute } from './features/auth/components/RouteGuards';
+import { AdminRoute, ProtectedRoute, PublicOnlyRoute } from './features/auth/components/RouteGuards';
 import { UserMenu } from './features/auth/components/UserMenu';
 import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
@@ -23,6 +23,8 @@ import { ThemeToggle } from './theme/ThemeToggle';
 
 // Recharts lives only in the history and progress views: load them on demand so the main bundle stays small.
 const HistoryPage = lazy(() => import('./features/history/pages/HistoryPage').then((m) => ({ default: m.HistoryPage })));
+// Only admins ever open it: keep it out of the main bundle.
+const AdminPage = lazy(() => import('./features/admin/pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const ProgressPage = lazy(() => import('./features/progress/pages/ProgressPage').then((m) => ({ default: m.ProgressPage })));
 
 /** Top bar, right side: theme switch next to the user menu. */
@@ -65,6 +67,12 @@ function App(): JSX.Element {
                 element={<Suspense fallback={<LoadingState label="Cargando tu progreso…" />}><ProgressPage /></Suspense>}
               />
               <Route path="security" element={<SecurityPage />} />
+              <Route element={<AdminRoute />}>
+                <Route
+                  path="admin"
+                  element={<Suspense fallback={<LoadingState label="Cargando el panel…" />}><AdminPage /></Suspense>}
+                />
+              </Route>
               <Route path="*" element={<NotFound />} />
             </Route>
           </Route>

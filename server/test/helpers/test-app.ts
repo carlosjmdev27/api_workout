@@ -24,6 +24,8 @@ export interface ApiResult<T = unknown> {
 
 export interface TestApp {
   baseUrl: string;
+  /** The throw-away SQLite file (to set up state the API cannot, e.g. an admin role). */
+  databasePath: string;
   outbox: EmailMessage[];
   call: <T = unknown>(method: string, path: string, options?: { token?: string | null; body?: unknown }) => Promise<ApiResult<T>>;
   close: () => Promise<void>;
@@ -36,10 +38,11 @@ export interface TestApp {
  */
 export async function startTestApp(): Promise<TestApp> {
   const dir = mkdtempSync(join(tmpdir(), 'auraworkout-test-'));
+  const databasePath = join(dir, 'test.sqlite');
   const parsed = parseEnv({
     NODE_ENV: 'test',
     JWT_SECRET: 'test-secret-that-is-long-enough-for-the-schema-0123456789',
-    DATABASE_PATH: join(dir, 'test.sqlite'),
+    DATABASE_PATH: databasePath,
     APP_URL: 'http://localhost:9',
     REQUIRE_EMAIL_VERIFICATION: 'true',
   });
@@ -75,7 +78,7 @@ export async function startTestApp(): Promise<TestApp> {
     rmSync(dir, { recursive: true, force: true });
   };
 
-  return { baseUrl, outbox: outbox.messages, call, close };
+  return { baseUrl, databasePath, outbox: outbox.messages, call, close };
 }
 
 /** The one-time token inside the last email sent to `email`. */

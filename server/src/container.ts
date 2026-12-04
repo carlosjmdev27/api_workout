@@ -4,6 +4,7 @@ import type { Express } from 'express';
 import { createApp } from './app.js';
 import { appUrlOf, webUrlOf, type Env } from './config/env.schema.js';
 import { SERVER_ROOT } from './config/paths.js';
+import { AdminController } from './controllers/admin.controller.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { CatalogController } from './controllers/catalog.controller.js';
 import { ExportController } from './controllers/export.controller.js';
@@ -15,6 +16,8 @@ import { SessionController } from './controllers/session.controller.js';
 import { WorkoutDayController } from './controllers/workout-day.controller.js';
 import { authenticate } from './middlewares/auth.middleware.js';
 import { openDatabase } from './repositories/sqlite/connection.js';
+import { SqliteAdminRepository } from './repositories/sqlite/sqlite-admin.repository.js';
+import { SqliteBaseCatalogRepository } from './repositories/sqlite/sqlite-base-catalog.repository.js';
 import { SqliteCatalogRepository } from './repositories/sqlite/sqlite-catalog.repository.js';
 import { SqliteDayExerciseRepository } from './repositories/sqlite/sqlite-day-exercise.repository.js';
 import { SqliteExportRepository } from './repositories/sqlite/sqlite-export.repository.js';
@@ -27,6 +30,7 @@ import { SqliteUserRepository } from './repositories/sqlite/sqlite-user.reposito
 import { SqliteWeightLogRepository } from './repositories/sqlite/sqlite-weight-log.repository.js';
 import { SqliteWorkoutDayRepository } from './repositories/sqlite/sqlite-workout-day.repository.js';
 import { AccessGuard } from './services/access.guard.js';
+import { AdminService } from './services/admin.service.js';
 import { AuthService } from './services/auth.service.js';
 import { CatalogService } from './services/catalog.service.js';
 import { DayExerciseService } from './services/day-exercise.service.js';
@@ -74,6 +78,17 @@ function emailSenderFor(env: Env): EmailSender {
   return new ConsoleEmailSender();
 }
 
+/** ADMIN_EMAIL: promotes that account (if it exists) on every start. The API never assigns roles. */
+function promoteConfiguredAdmin(admins: SqliteAdminRepository, email: string | undefined): void {
+  if (!email) return;
+  admins
+    .promoteByEmail(email)
+    .then((found) => {
+      console.log(found ? 'ADMIN_EMAIL: account has the admin role' : 'ADMIN_EMAIL: no verified, active account with that email (restart once it is confirmed)');
+    })
+    .catch((error: unknown) => console.error('ADMIN_EMAIL: could not apply the admin role', error));
+}
+
 export function buildContainer(env: Env, overrides: ContainerOverrides = {}): Container {
   const databasePath = resolve(SERVER_ROOT, env.DATABASE_PATH);
   console.log(`SQLite database: ${databasePath}`); // On Railway it must be inside the volume (/app/data).
@@ -101,6 +116,12 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}): Co
   const profileService = new ProfileService(users, weightLogs);
   const exerciseService = new DayExerciseService(new SqliteDayExerciseRepository(db), dayService, catalogService, access);
   const sessionService = new SessionService(new SqliteSessionRepository(db), dayService, access);
+  const admins = new SqliteAdminRepository(db);
+  promoteConfiguredAdmin(admins, env.ADMIN_EMAIL);
+  const adminService = new AdminService(admins, new SqliteBaseCatalogRepository(db), {
+    provider: overrides.emailSender || env.BREVO_API_KEY ? 'brevo' : 'console',
+    verificationRequired: env.REQUIRE_EMAIL_VERIFICATION,
+  });
 
   const app = createApp({
     corsOrigin: env.CORS_ORIGIN,
@@ -119,6 +140,7 @@ export function buildContainer(env: Env, overrides: ContainerOverrides = {}): Co
       profile: new ProfileController(profileService),
       progress: new ProgressController(progressService),
       exportData: new ExportController(exportService),
+      admin: new AdminController(adminService),
     },
   });
 

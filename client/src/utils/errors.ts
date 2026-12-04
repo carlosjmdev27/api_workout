@@ -34,6 +34,11 @@ const MESSAGES: Record<string, string> = {
   UNAUTHORIZED: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
   TOKEN_REVOKED: 'Tu sesión ha caducado o se ha cerrado por seguridad. Vuelve a iniciar sesión.',
   INVALID_OR_EXPIRED_RESET_TOKEN: 'El enlace para restablecer la contraseña no es válido, ha caducado o ya se usó. Pide uno nuevo.',
+  ACCOUNT_DISABLED: 'Esta cuenta está desactivada. Si crees que es un error, contacta con el administrador.',
+  FORBIDDEN: 'No tienes permiso para hacer esto.',
+  USER_NOT_FOUND: 'Ese usuario ya no existe. Recarga la página.',
+  CANNOT_CHANGE_SELF: 'No puedes desactivar tu propia cuenta ni cerrar tus sesiones desde aquí (usa Seguridad).',
+  CATALOG_EXERCISE_IN_USE: 'Ese ejercicio se usa en rutinas o en el historial: no se puede eliminar, pero sí renombrar.',
   INTERNAL_ERROR: 'Error inesperado del servidor. Inténtalo de nuevo más tarde.',
 };
 
